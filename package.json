@@ -1,0 +1,11 @@
+{
+  "name": "a-set-monorepo",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "dev": "pnpm --filter @a-set/website dev",
+    "build": "pnpm --filter @a-set/website build",
+    "start": "pnpm --filter @a-set/website start",
+    "typecheck": "pnpm --filter @a-set/website typecheck"
+  }
+}
