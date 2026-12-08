@@ -6,14 +6,6 @@
     "dev": "pnpm --filter @a-set/website dev",
     "build": "pnpm --filter @a-set/website build",
     "start": "pnpm --filter @a-set/website start",
-    "typecheck": "pnpm --filter @a-set/website typecheck",
-    "dev:website": "pnpm --filter @a-set/website dev",
-    "dev:platform": "pnpm --filter @a-set/platform dev",
-    "build:website": "pnpm --filter @a-set/website build",
-    "build:platform": "pnpm --filter @a-set/platform build",
-    "build:all": "pnpm --filter @a-set/website build && pnpm --filter @a-set/platform build",
-    "start:website": "pnpm --filter @a-set/website start",
-    "start:platform": "pnpm --filter @a-set/platform start",
-    "typecheck:all": "pnpm --filter @a-set/website typecheck && pnpm --filter @a-set/platform typecheck"
+    "typecheck": "pnpm --filter @a-set/website typecheck"
   }
 }

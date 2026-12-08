@@ -1,28 +1,35 @@
-# A-set workspace
+# A-set website and platform
 
-This repository is a pnpm monorepo for the A-set product.
+The A-set public website and authenticated platform entry screens are one Next.js app in a pnpm workspace. One Vercel project deploys both from `apps/website`.
 
-## Apps
+## Routes
 
-- `apps/website` — public A-set website: home, How A-set Works, Contact & Help.
-- `apps/platform` — authenticated-workspace foundation: institution sign-in, account activation, and the student home dashboard.
+- `/` — public A-set homepage
+- `/how-it-works` — platform guide
+- `/contact` — Contact & Help
+- `/platform` — account creation entry
+- `/platform/sign-in` — returning-user sign in
+- `/platform/create-account` — invitation-based account activation
+- `/platform/student` — student dashboard preview
+
+The Platform and Sign in links share the same app and deployment. Platform opens account creation; Sign in opens sign-in. The two access screens link to each other. After clicking Sign in, the current demo opens the student dashboard without checking credentials.
 
 ## Run locally
 
 ```powershell
 pnpm install
-pnpm dev:website
-pnpm dev:platform
+pnpm dev
 ```
 
-The public website runs at http://localhost:3000. The platform runs at http://localhost:3001.
+Open http://localhost:3000. To open the platform directly, use http://localhost:3000/platform or http://localhost:3000/platform/sign-in.
 
 ## Build
 
 ```powershell
-pnpm build:website
-pnpm build:platform
-pnpm build:all
+pnpm build
+pnpm start
 ```
 
-The default `pnpm dev` and `pnpm build` commands continue to target the public website. Platform authentication and live data persistence are not connected yet; the current platform screens are the first front-end build.
+## Vercel
+
+Use one Vercel project for this repository and set its Root Directory to `apps/website`. Deploy the website and platform routes together. No separate platform project or `NEXT_PUBLIC_PLATFORM_URL` setting is needed.
