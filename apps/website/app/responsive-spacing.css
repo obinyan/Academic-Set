@@ -1,0 +1,168 @@
+/* Responsive breathing room for the public pages and platform workspaces. */
+.experience-image .photo { height: 125%; }
+.fit-photo { height: 120%; }
+.fit-photo-wrap { --fit-photo-overflow: 88px; }
+.fit-caption { bottom: calc(22px - var(--fit-photo-overflow)); }
+
+@media (min-width: 1001px) {
+  .feature-list { gap: 52px; }
+  .section-heading.centered { margin-bottom: 82px; }
+  .experience-card { min-height: 440px; padding: 24px 24px 30px; }
+  .experience-image { margin-bottom: 25px; }
+  .people-grid { gap: 26px; }
+  .person-card { min-height: 490px; padding: 18px 18px 26px; }
+  .person-card > .photo { margin-bottom: 22px; }
+  .fit { padding-bottom: 165px; }
+  .community { padding-top: 150px; padding-bottom: 155px; }
+}
+
+@media (max-width: 1000px) {
+  .feature-photo { height: 320px; }
+  .experience-image { height: 210px; }
+  .person-card > .photo { height: 190px; }
+  .fit-photo-wrap { height: 380px; --fit-photo-overflow: 76px; }
+  .community-image { height: 370px; }
+}
+
+@media (max-width: 760px) {
+  .section { padding-top: 100px; padding-bottom: 110px; }
+  .section-heading.centered { margin-bottom: 52px; }
+  .hero { padding-top: 68px; padding-bottom: 88px; gap: 52px; }
+  .hero-visual { height: clamp(320px, 78vw, 450px); }
+  .role-strip span:nth-of-type(n+4) { display: flex; }
+  .role-strip-inner { row-gap: 21px; padding-top: 25px; padding-bottom: 25px; }
+  .feature-list { gap: 50px; }
+  .feature-row { row-gap: 19px; }
+  .feature-photo { grid-column: 1 / -1; height: 250px; margin-top: 4px; }
+  .connected, .people { padding-top: 105px; padding-bottom: 115px; }
+  .section-top { margin-bottom: 48px; }
+  .experience-grid { gap: 22px; }
+  .experience-card { padding: 20px 20px 25px; }
+  .experience-image { height: 220px; margin-bottom: 24px; }
+  .people-grid { row-gap: 18px; }
+  .person-card { padding: 14px 14px 52px; }
+  .person-card > .photo { height: 190px; margin-bottom: 18px; }
+  .setup { padding-top: 102px; padding-bottom: 110px; }
+  .setup-top { margin-bottom: 48px; }
+  .step-card { min-height: 265px; padding: 22px 18px 24px; }
+  .fit, .community { padding-top: 100px; padding-bottom: 115px; gap: 46px; }
+  .fit-photo-wrap { height: 340px; --fit-photo-overflow: 68px; }
+  .community-image { height: 340px; }
+  .how-hero { padding-top: 68px; padding-bottom: 94px; gap: 50px; }
+  .how-step-band { padding-top: 78px; padding-bottom: 78px; gap: 36px; }
+  .how-step { min-height: 155px; padding: 16px 14px; }
+  .how-journey { padding-top: 102px; padding-bottom: 108px; }
+  .how-journey .section-heading { margin-bottom: 62px; }
+  .capability-list { gap: 82px; }
+  .capability { gap: 30px; }
+  .capability-visual { height: 300px; }
+  .how-flex { padding-top: 100px; padding-bottom: 108px; gap: 42px; }
+  .how-flex-visual { height: 340px; }
+  .how-outcomes { padding-top: 100px; padding-bottom: 108px; }
+  .how-outcomes .section-heading { margin-bottom: 52px; }
+  .how-cta { padding-top: 96px; padding-bottom: 102px; gap: 42px; }
+  .how-cta-photo { height: 300px; }
+  .contact-hero { padding-top: 68px; padding-bottom: 96px; gap: 50px; }
+  .contact-hero-visual { height: 320px; }
+  .contact-routes { padding-top: 100px; padding-bottom: 68px; }
+  .contact-routes .section-heading { margin-bottom: 48px; }
+  .contact-route-grid { gap: 18px; }
+  .contact-route-card { padding: 23px; }
+  .contact-form-section { padding-top: 38px; padding-bottom: 100px; gap: 20px; }
+  .contact-form-card, .contact-info-card { padding: 30px 25px; }
+  .form-grid { gap: 20px; }
+  .contact-faq { padding-top: 88px; padding-bottom: 102px; }
+  .faq-heading { margin-bottom: 32px; }
+  .faq-item summary { min-height: 76px; }
+  .contact-cta { padding-top: 96px; padding-bottom: 102px; gap: 42px; }
+  .contact-cta-art { height: 300px; }
+}
+
+@media (max-width: 500px) {
+  .section { padding-left: 20px; padding-right: 20px; }
+  .site-header { padding: 15px 18px; }
+  .hero { padding-left: 20px; padding-right: 20px; }
+  .hero-visual { height: 320px; margin-right: 12px; }
+  .role-strip-inner { column-gap: 14px; }
+  .role-strip span { white-space: normal; line-height: 1.35; }
+  .feature-row { grid-template-columns: 48px minmax(0, 1fr); column-gap: 13px; }
+  .feature-photo { grid-column: 1 / -1; height: 240px; }
+  .experience-image { height: 220px; }
+  .people-grid { grid-template-columns: 1fr; gap: 18px; }
+  .person-card > .photo { height: 230px; }
+  .steps-grid { gap: 15px; }
+  .step-card { min-height: 255px; }
+  .fit-photo-wrap { height: 330px; --fit-photo-overflow: 66px; }
+  .community-image { height: 320px; }
+  .how-step-band { padding-left: 20px; padding-right: 20px; }
+  .how-step-list { gap: 12px; }
+  .how-step { min-height: 155px; padding: 16px 12px; }
+  .capability-list { gap: 72px; }
+  .capability-visual { height: 285px; }
+  .how-flex-visual { height: 320px; }
+  .how-cta-photo { height: 280px; }
+  .contact-hero { padding-left: 20px; padding-right: 20px; }
+  .contact-hero-visual { height: 300px; }
+  .contact-route-card { padding: 20px; }
+  .contact-form-section { padding-left: 20px; padding-right: 20px; }
+  .contact-form-card, .contact-info-card { padding: 27px 21px; }
+  .contact-cta { padding-left: 20px; padding-right: 20px; }
+  .contact-cta-art { height: 280px; }
+}
+
+@media (min-width: 781px) {
+  .student-main { padding-top: 40px; padding-bottom: 34px; }
+  .student-top { margin-bottom: 34px; }
+  .student-overview-grid { gap: 21px; }
+  .student-panel { padding: 22px; }
+  .student-spaces-section { margin-top: 32px; }
+  .workspace-section { margin-top: 28px; }
+  .space-grid, .workspace-grid { gap: 21px; }
+  .space-card, .workspace-card { padding: 18px; }
+  .role-main { padding-top: 38px; }
+  .role-metrics-grid { gap: 18px; margin-bottom: 23px; }
+  .role-dashboard-grid { gap: 21px; }
+  .role-panel { padding: 22px; }
+  .role-panel .panel-heading { margin-bottom: 19px; }
+  .role-subject-top { gap: 18px; margin-bottom: 21px; }
+}
+
+@media (max-width: 780px) {
+  .student-main { padding: 28px 18px 32px; }
+  .student-top { margin-bottom: 25px; }
+  .student-overview-grid { gap: 16px; }
+  .student-panel { padding: 16px; }
+  .student-spaces-section, .workspace-section { margin-top: 28px; }
+  .student-section-heading { margin-bottom: 17px; }
+  .space-grid, .workspace-grid { gap: 16px; }
+  .space-card, .workspace-card { padding: 16px; }
+  .role-main { padding-top: 28px; }
+  .role-metrics-grid { gap: 13px; margin-bottom: 17px; }
+  .role-dashboard-grid { gap: 15px; }
+  .role-panel { padding: 16px; }
+  .role-panel .panel-heading { margin-bottom: 17px; }
+  .role-space-composer { height: 44px; }
+  .role-space-composer button { width: 34px; height: 34px; }
+  .role-guidance { font-size: 11px; padding: 11px 12px; }
+  .role-primary-action { min-height: 38px; font-size: 10px; }
+  .auth-panel { padding: 23px 22px 24px; }
+  .auth-form { gap: 19px; }
+  .auth-input { height: 54px; }
+  .create-form .auth-input { height: 50px; }
+}
+
+@media (max-width: 500px) {
+  .student-main { padding: 25px 16px 30px; }
+  .student-overview-grid { gap: 14px; }
+  .student-panel { padding: 16px; }
+  .role-metrics-grid { gap: 11px; }
+  .compact-metrics { grid-template-columns: 1fr; }
+  .compact-metrics .role-metric { min-height: 82px; flex-direction: row; align-items: center; gap: 13px; padding: 14px; }
+  .compact-metrics .role-metric p { font-size: 11px; }
+  .compact-metrics .role-metric strong { font-size: 24px; }
+  .role-table { min-width: 510px; }
+  .role-assessments .role-primary-action { margin-left: 0; }
+  .auth-page { gap: 24px; padding-top: 22px; padding-bottom: 32px; }
+  .auth-panel { padding: 22px 18px 23px; }
+  .auth-form { gap: 17px; }
+}

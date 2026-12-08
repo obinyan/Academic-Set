@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import "./platform.css";
+import "./platform-roles.css";
+import "./brand.css";
+import "./homepage-image-heights.css";
+import "./responsive-spacing.css";
 
 export const metadata: Metadata = {
   title: "A-set — One platform for every learning community",

@@ -1,0 +1,62 @@
+.platform-empty{min-height:104px;display:flex;align-items:center;justify-content:center;gap:10px;padding:18px;color:#777b9e;font-size:12px;text-align:center;border:1px dashed rgba(122,128,185,.25);border-radius:14px;background:rgba(255,255,255,.25)}
+.platform-empty>svg{width:19px;height:19px;color:#8a88c9;flex:0 0 auto}
+.platform-empty>span:has(svg){display:flex;align-items:center;justify-content:center;gap:9px}
+.platform-empty>span>svg{width:18px;height:18px;color:#8a88c9;vertical-align:middle;margin-right:8px}
+.student-panel>.platform-empty{margin-top:5px}
+.workspace-card>.platform-empty{min-height:76px}
+.next-up-panel .platform-empty{min-height:87px}
+.platform-empty-light{border-color:rgba(255,255,255,.24);background:rgba(255,255,255,.12);color:#fff}
+.platform-empty-light>svg{color:#fff}
+.role-app{min-height:100vh}
+.role-workspace-switch{margin-top:auto;padding-top:20px;border-top:1px solid rgba(105,111,165,.2);display:grid;gap:10px;color:#74789b;font-size:12px;font-weight:700}
+.role-workspace-switch>a{min-height:44px;padding:8px 10px;border:1px solid rgba(190,196,235,.5);border-radius:12px;background:rgba(255,255,255,.45);display:flex;align-items:center;gap:8px;color:#38366f;font-size:11px}
+.role-workspace-switch>a svg{width:17px;color:#6355e3}
+.role-main{padding-top:28px}
+.role-user{cursor:default}
+.role-metrics-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:17px}
+.role-metric{min-height:100px;display:flex;align-items:center;gap:14px;padding:17px 18px}
+.role-metric>div{min-width:0}
+.role-metric p{margin:0 0 7px;color:#4d5079;font-size:12px;font-weight:650}
+.role-metric strong{font-size:27px;line-height:1;color:#171a4a}
+.role-dashboard-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(320px,.85fr);gap:16px;align-items:stretch}
+.role-panel{padding:17px 18px;min-width:0}
+.role-panel .panel-heading{margin-bottom:15px}
+.role-panel .panel-heading p{line-height:1.4}
+.role-split-content{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(170px,.85fr);gap:18px;align-items:stretch}
+.role-chart-placeholder{min-height:176px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;border:1px dashed rgba(122,128,185,.27);border-radius:14px;background:linear-gradient(180deg,rgba(255,255,255,.48),rgba(238,239,255,.22));color:#777b9e;font-size:11px;text-align:center}
+.role-chart-placeholder svg{width:28px;height:28px;color:#8785cf}
+.role-followup{min-width:0;border-left:1px solid rgba(119,124,180,.18);padding-left:17px}
+.role-followup h3{font-size:13px;margin:2px 0 10px}
+.role-followup .platform-empty{min-height:128px;padding:12px;font-size:10px}
+.role-space-composer{height:39px;margin-top:12px;display:flex;align-items:center;gap:8px;padding:4px 5px 4px 12px;border:1px solid rgba(191,197,231,.58);border-radius:12px;background:rgba(255,255,255,.56)}
+.role-space-composer input{min-width:0;flex:1;border:0;outline:0;background:transparent;color:#30345d;font-size:11px}
+.role-space-composer input::placeholder{color:#8b8eaa}
+.role-space-composer button{width:30px;height:30px;border:0;border-radius:9px;background:#6558e7;color:#fff;display:grid;place-items:center}
+.role-space-composer button svg{width:15px}
+.role-assessments .panel-heading{align-items:center}
+.role-primary-action{min-height:34px;padding:0 12px;border-radius:10px;background:linear-gradient(110deg,#6558e7,#5144d4);color:#fff;display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:10px;font-weight:800;white-space:nowrap;margin-left:auto}
+.role-primary-action svg{width:14px;height:14px}
+.role-guidance{display:flex;align-items:center;gap:8px;margin:12px 0 0;padding:9px 11px;border-radius:10px;background:rgba(101,88,231,.09);color:#555a87;font-size:10px;line-height:1.4}
+.role-guidance svg{width:15px;height:15px;color:#6558e7;flex:0 0 auto}
+.role-table-wrap{width:100%;overflow-x:auto}
+.role-table{width:100%;border-collapse:collapse;text-align:left;font-size:11px}
+.role-table th{padding:11px 10px;color:#54577e;background:rgba(103,94,231,.08);font-weight:700;white-space:nowrap}
+.role-table td{padding:8px 6px}
+.role-table td .platform-empty{min-height:110px}
+.role-wide-action{width:100%;margin:11px 0 0}
+.role-subject-top{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(430px,1fr);gap:15px;margin-bottom:16px;align-items:stretch}
+.role-today-classes{min-height:195px}
+.compact-metrics{gap:11px;margin:0}
+.compact-metrics .role-metric{min-height:195px;padding:15px 13px;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:10px}
+.compact-metrics .role-metric .panel-icon{width:41px;height:41px}
+.compact-metrics .role-metric p{font-size:11px}
+.compact-metrics .role-metric strong{font-size:27px}
+.subject-teacher-grid .role-subject-classes,.subject-teacher-grid .role-assessments{grid-column:1}
+.subject-teacher-grid .role-marking,.subject-teacher-grid .role-progress{grid-column:2}
+.subject-teacher-grid .role-marking,.subject-teacher-grid .role-subject-classes{grid-row:1}
+.subject-teacher-grid .role-assessments,.subject-teacher-grid .role-progress{grid-row:2}
+.subject-teacher-grid .role-progress .role-chart-placeholder{min-height:220px}
+.role-roster .platform-empty{min-height:185px}
+@media(max-width:1180px){.role-subject-top{grid-template-columns:1fr}.compact-metrics .role-metric{min-height:112px;flex-direction:row;align-items:center}.subject-teacher-grid,.class-teacher-grid{grid-template-columns:1fr 1fr}.subject-teacher-grid .role-subject-classes,.class-teacher-grid .role-assessments{grid-column:1}.subject-teacher-grid .role-marking,.subject-teacher-grid .role-progress,.class-teacher-grid .role-roster{grid-column:2}.subject-teacher-grid .role-marking,.subject-teacher-grid .role-subject-classes{grid-row:1}.subject-teacher-grid .role-assessments,.subject-teacher-grid .role-progress,.class-teacher-grid .role-assessments,.class-teacher-grid .role-roster{grid-row:2}.class-teacher-grid .role-panel:first-child{grid-column:1/-1}}
+@media(max-width:780px){.role-workspace-switch{display:none}.role-main{padding-top:24px}.role-metrics-grid{gap:10px}.role-metric{min-height:88px;padding:13px}.role-metric .panel-icon{width:36px;height:36px}.role-metric p{font-size:10px}.role-metric strong{font-size:23px}.role-dashboard-grid,.subject-teacher-grid,.class-teacher-grid{grid-template-columns:1fr;gap:12px}.subject-teacher-grid .role-subject-classes,.subject-teacher-grid .role-marking,.subject-teacher-grid .role-assessments,.subject-teacher-grid .role-progress,.class-teacher-grid .role-panel{grid-column:1;grid-row:auto}.role-split-content{grid-template-columns:1fr}.role-followup{border-left:0;border-top:1px solid rgba(119,124,180,.18);padding:13px 0 0}.role-followup .platform-empty{min-height:75px}.role-subject-top{gap:12px}.compact-metrics .role-metric{min-height:98px}.role-panel{padding:14px}.role-panel .panel-heading h2{font-size:15px}.role-panel .panel-heading p{font-size:10px}.role-primary-action{font-size:9px;padding:0 8px}}
+@media(max-width:480px){.role-metrics-grid{grid-template-columns:1fr}.compact-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.compact-metrics .role-metric{min-height:98px;flex-direction:column;align-items:flex-start;padding:10px}.compact-metrics .role-metric p{font-size:9px}.compact-metrics .role-metric strong{font-size:21px}.role-assessments .panel-heading{flex-wrap:wrap}.role-assessments .role-primary-action{margin-left:54px}.role-table{font-size:9px}.role-table th{padding:8px 6px}.role-space-composer input{font-size:10px}}

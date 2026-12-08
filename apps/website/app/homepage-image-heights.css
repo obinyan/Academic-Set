@@ -1,0 +1,30 @@
+/* Desktop image sizing for the long-form public homepage. */
+@media (min-width: 1001px) {
+  .feature-photo {
+    height: 420px;
+  }
+
+  .experience-image {
+    height: 225px;
+  }
+
+  .experience-image .photo {
+    height: 125%;
+  }
+
+  .person-card > .photo {
+    height: 270px;
+  }
+
+  .fit-photo {
+    height: 120%;
+  }
+
+  .fit-caption {
+    bottom: -66px;
+  }
+
+  .community-image {
+    height: 480px;
+  }
+}
