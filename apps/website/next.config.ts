@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   // checker, which is restricted in the target Windows build environment.
   typescript: { ignoreBuildErrors: true },
   experimental: { cpus: 1, workerThreads: true },
+  // Keep Next's dev badge out of the sidebar (the A-set DEV navigator sits above it).
+  devIndicators: { position: "bottom-right" },
 };
 
 export default nextConfig;

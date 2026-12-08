@@ -44,7 +44,7 @@ export default function Home() {
   return <main id="top">
     <header className="site-header">
       <Brand />
-      <nav aria-label="Main navigation"><a href={platformUrl}>Platform</a><a href="#how-it-works">How it works</a><a href="/contact">Contact & Help</a></nav>
+      <nav aria-label="Main navigation"><a href="/platform/create-account">Platform</a><a href="/how-it-works">How it works</a><a href="/contact">Contact & Help</a></nav>
       <div className="header-actions"><a className="sign-in" href={signInUrl}>Sign in</a><a className="button button-lime button-small" href="/contact#demo">Request a demo <ArrowRight size={15} /></a></div>
     </header>
 

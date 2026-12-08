@@ -5,6 +5,7 @@ import "./platform-roles.css";
 import "./brand.css";
 import "./homepage-image-heights.css";
 import "./responsive-spacing.css";
+import "./access.css";
 
 export const metadata: Metadata = {
   title: "A-set — One platform for every learning community",

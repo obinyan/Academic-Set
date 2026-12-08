@@ -4,15 +4,34 @@ The A-set public website and authenticated platform entry screens are one Next.j
 
 ## Routes
 
-- `/` — public A-set homepage
+Public website
+- `/` — homepage
 - `/how-it-works` — platform guide
 - `/contact` — Contact & Help
-- `/platform` — account creation entry
-- `/platform/sign-in` — returning-user sign in
-- `/platform/create-account` — invitation-based account activation
-- `/platform/student` — student dashboard preview
 
-The Platform and Sign in links share the same app and deployment. Platform opens account creation; Sign in opens sign-in. The two access screens link to each other. After clicking Sign in, the current demo opens the student dashboard without checking credentials.
+Platform access
+- `/platform/create-account` — sign up as **Admin** (creates an institution), **Teacher** (class or subject, needs a teacher access code) or **Student** (needs a student access code)
+- `/platform/sign-in` — sign in as **Student**, **Teacher** or **Staff & Admin** (general admin, year admin, exam board)
+
+Workspaces
+- `/platform/admin` — general admin: access codes, staff accounts, people
+- `/platform/year-admin` — year admin (account created by the general admin)
+- `/platform/exam-board` — exam board: approves and publishes graded tests and exams (account created by the general admin)
+- `/platform/class-teacher` and `/platform/subject-teacher` — a teacher can add the other workspace and switch between them
+- `/platform/student` — student dashboard
+
+## Accounts (temporary)
+
+Accounts, access codes and sessions are sample data saved in the browser (`apps/website/lib/demo-store.ts`). This lets the whole flow be tested before a real backend exists. Passwords are stored in plain text, so replace this with a real database and authentication before onboarding real users.
+
+## Developer tools
+
+While running `pnpm dev`:
+- Open http://localhost:3000/dev to see every page, load a demo institution with one account per role, and open any workspace as that account.
+- A floating **DEV** button on platform pages jumps to any page.
+- Workspaces open without signing in (a yellow banner says so).
+
+None of this exists in the production build: `/dev` returns 404, the DEV button is hidden, and signed-out visitors are sent to sign-in.
 
 ## Run locally
 
@@ -21,7 +40,7 @@ pnpm install
 pnpm dev
 ```
 
-Open http://localhost:3000. To open the platform directly, use http://localhost:3000/platform or http://localhost:3000/platform/sign-in.
+Open http://localhost:3000. To browse every page, use http://localhost:3000/dev.
 
 ## Build
 

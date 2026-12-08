@@ -1,0 +1,106 @@
+"use client";
+import { useEffect, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowLeftRight, ChevronRight, LogOut, Plus, UserRound } from "lucide-react";
+import { addTeachingRole, getState, ROLE_HOME, ROLE_LABEL, signOut, subscribe, switchRole, type Role } from "@/lib/demo-store";
+
+const IS_DEV = process.env.NODE_ENV === "development";
+
+export function useSession() {
+  const [state, setState] = useState<ReturnType<typeof getState> | null>(null);
+  useEffect(() => {
+    const update = () => setState(getState());
+    update();
+    return subscribe(update);
+  }, []);
+  return { ready: state !== null, user: state?.user ?? null, institution: state?.institution ?? null, role: state?.role ?? null };
+}
+
+/** Which sign-in option each workspace belongs to, so a redirect opens the right form. */
+const SIGN_IN_AS: Record<Role, string> = {
+  admin: "staff&staffRole=admin",
+  "year-admin": "staff&staffRole=year-admin",
+  "exam-board": "staff&staffRole=exam-board",
+  "class-teacher": "teacher",
+  "subject-teacher": "teacher",
+  student: "student",
+};
+
+/**
+ * Keeps each workspace for the people allowed in it.
+ * In development (`pnpm dev`) everything stays open so the team can browse freely.
+ */
+export function RoleGate({ role, children }: { role: Role; children: ReactNode }) {
+  const router = useRouter();
+  const { ready, user, role: activeRole } = useSession();
+  const allowed = !!user && user.roles.includes(role);
+
+  useEffect(() => {
+    if (ready && !allowed && !IS_DEV) router.replace(`/platform/sign-in?as=${SIGN_IN_AS[role]}`);
+  }, [ready, allowed, role, router]);
+
+  useEffect(() => {
+    // Opening a workspace you have access to makes it your active role.
+    if (ready && allowed && activeRole !== role) switchRole(role);
+  }, [ready, allowed, activeRole, role]);
+
+  if (IS_DEV) {
+    return <>
+      {ready && !allowed && <div className="dev-banner">Developer preview: you're viewing the {ROLE_LABEL[role]} workspace without signing in. Real users are sent to sign-in.</div>}
+      {children}
+    </>;
+  }
+  if (!ready || !allowed) return <div className="gate-wait">Checking access…</div>;
+  return <>{children}</>;
+}
+
+export function UserChip() {
+  const router = useRouter();
+  const { user, institution, role } = useSession();
+  const [open, setOpen] = useState(false);
+  return <div className="user-menu">
+    <button type="button" className="user-chip role-user" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Account menu">
+      <span className="user-avatar"><UserRound /></span>
+      {user && <span className="user-chip-name"><b>{user.name}</b><small>{role ? ROLE_LABEL[role] : ""}</small></span>}
+      <ChevronRight />
+    </button>
+    {open && <div className="user-menu-pop">
+      {user ? <>
+        <p><b>{user.name}</b><small>{user.email}</small>{institution && <small>{institution.name} · {institution.code}</small>}</p>
+        <button type="button" onClick={() => { signOut(); router.push("/platform/sign-in"); }}><LogOut /> Sign out</button>
+      </> : <>
+        <p><small>Not signed in</small></p>
+        <a href="/platform/sign-in">Go to sign in</a>
+      </>}
+    </div>}
+  </div>;
+}
+
+/** Class teacher ⇄ subject teacher. Shows "add" when the teacher only has one of the two. */
+export function TeachingSwitch({ current }: { current: "class-teacher" | "subject-teacher" }) {
+  const router = useRouter();
+  const { user } = useSession();
+  const other = current === "class-teacher" ? "subject-teacher" : "class-teacher";
+  const hasOther = !!user && user.roles.includes(other);
+  const otherLabel = ROLE_LABEL[other].toLowerCase();
+  const [confirming, setConfirming] = useState(false);
+
+  if (!user || hasOther) {
+    return <div className="role-workspace-switch">
+      <span>Switch workspace</span>
+      <a href={ROLE_HOME[other]} onClick={() => { if (user) switchRole(other); }}><ArrowLeftRight /><span>{ROLE_LABEL[other]}</span></a>
+    </div>;
+  }
+  return <div className="role-workspace-switch">
+    <span>Also a {otherLabel}?</span>
+    {!confirming
+      ? <button type="button" onClick={() => setConfirming(true)}><Plus /><span>Add {otherLabel} workspace</span></button>
+      : <div className="switch-confirm">
+          <small>This adds a {otherLabel} workspace to your account. You can switch between both.</small>
+          <div>
+            <button type="button" className="switch-yes" onClick={() => { if (addTeachingRole(other)) router.push(ROLE_HOME[other]); }}>Add it</button>
+            <button type="button" onClick={() => setConfirming(false)}>Cancel</button>
+          </div>
+        </div>}
+  </div>;
+}
