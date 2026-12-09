@@ -2,7 +2,7 @@
 
 > **Living document.** Every change to how A-set works — new features, rule changes, bugs found and fixed — is recorded here. It is the reference for how the product behaves today and the blueprint for building the backend.
 >
-> Location: `docs/A-SET-PRODUCT-GUIDE.md` · Last updated: **9 Dec 2026** (Stage 1 complete, decisions confirmed)
+> Location: `docs/A-SET-PRODUCT-GUIDE.md` · Last updated: **9 Dec 2026** (Stage 2 complete, corrections applied)
 
 ---
 
@@ -40,12 +40,12 @@ Tech: Next.js 16 (App Router, Turbopack), React 19, TypeScript, plain CSS, `luci
 
 | Role | How they get an account | Main job |
 |---|---|---|
-| **General admin** | Signs up and creates the institution | Controls everything: access codes, staff accounts, years/classes/subjects, placing people, settings |
-| **Year admin** | Created by the general admin (cannot sign up) | Monitors one year group (more only if the admin grants them) |
-| **Exam board** | Created by the general admin (cannot sign up) | Creates and approves exams, monitors every test and exam, publishes exam results |
-| **Class teacher** | Signs up with the teacher access code, picks "Class teacher" | Runs one class: register, roster, class space, mock tests |
-| **Subject teacher** | Signs up with the teacher access code, picks "Subject teacher" | Teaches subjects in classes: school tests, mocks, marking, publishing results |
-| **Student** | Signs up with the student access code | Takes tests, sees results, attendance, spaces |
+| **General admin** | Signs up and creates the institution | Controls everything: access codes, staff accounts, years/classes/subjects, placing people, timetables, finance, settings |
+| **Year admin** | Created by the general admin (cannot sign up) | Monitors one year group (more only if the admin grants them); can edit timetables for their years |
+| **Exam board** | Created by the general admin (cannot sign up) | Creates and approves exams, monitors every test and exam, watches live exams and reviews incidents, publishes exam results |
+| **Class teacher** | Signs up with the teacher access code, picks "Class teacher" | Runs one class: register, roster, class timetable, classwork for their class, class space, mock tests |
+| **Subject teacher** | Signs up with the teacher access code, picks "Subject teacher" | Teaches subjects in classes: timetable, classwork, school tests, mocks, marking, publishing results |
+| **Student** | Signs up with the student access code | Timetable, classwork, tests, results, attendance, fees, spaces |
 
 **Rules**
 - A teacher can be **both** class and subject teacher. From inside their workspace they click "Add … workspace" and can then switch between the two dashboards.
@@ -122,6 +122,33 @@ Tech: Next.js 16 (App Router, Turbopack), React 19, TypeScript, plain CSS, `luci
 5. Students see their own attendance (My timetable → My attendance).
 6. The general admin can also save a register (for cover).
 
+### 5.5 Timetables (Stage 2)
+1. General admin → **Academics → Timetables** (year admin → **Academics**, own years only): pick a class, **Add lesson** (day Mon–Fri, start, end, subject, teacher, room). Click a lesson to edit or delete it.
+2. **Clashes are blocked**: a class can't have two lessons at the same time, and a teacher can't teach two classes at the same time.
+3. The teacher list shows who is assigned to that class/subject first ("teaches this"), and the class teacher.
+4. Views: students → My timetable and **Today's lessons** on their home page; subject teachers → Timetable and **Today's classes** (with a "Now" marker); class teachers → My class → Class timetable.
+
+### 5.6 Classwork & assignments (Stage 2)
+1. **Who sets work:** subject teachers for classes/subjects they're assigned; class teachers for their own class. → Classwork → **Set classwork** (class, title, instructions, subject, due date, marks).
+2. Students → **Assignments**: status To do / Submitted / Submitted late / Overdue / Marked. Open → write an answer and/or paste a link → Submit. Can resubmit until it's marked. **Late work is accepted but flagged.** (File uploads come with the backend.)
+3. Teacher → Classwork → Open: each submission (late flag, text, link), give a mark and feedback → **Return to student**. Shows who hasn't submitted. "Submissions to return" counter.
+4. Student sees the mark and feedback.
+
+### 5.7 Finance (Stage 2)
+**Rule: A-set never takes payments.** For privacy and security, money is always paid **outside** the platform (bank transfer, mobile transfer, cheque, cash, card/POS). A-set only **records** payments and shows balances.
+
+1. General admin → **Finance → Fees → Add fee**: name, amount, term, applies to **all students or one year group**, optional due date. A fee with payments can't be removed.
+2. **Student balances** (admin sees every student): billed (fees that apply to them), paid (verified), pending, balance. **Record a payment** the student has already made outside A-set: fee, amount (defaults to what's left on that fee), date, method (cash / bank transfer / mobile transfer / cheque / card (POS) / other), reference.
+3. **Bank transfers, mobile transfers and cheques are saved as pending** until the admin clicks **Verify** (money arrived / cheque cleared). Cash and card are verified straight away. Only verified payments count as paid. "Payments to verify" also shows on the admin overview under Needs attention.
+4. Students → **Fees** (parents/guardians may view this with the student): total, paid (confirmed), being checked, balance, status per fee, and every recorded payment with its status.
+5. Currency symbol is set in **Settings** (default ₦).
+
+### 5.8 Live monitoring & incidents (Stage 2)
+1. **Live monitoring** (exam board) shows confirmed exams **and school tests on their day** (or with a candidate still in progress): candidates expected, in progress, submitted, open incidents, and per candidate: status, time left, questions answered, flags. Updates every few seconds.
+2. **Incidents are logged automatically during exams and school tests — never mocks** (a mock is practice, not monitored): leaving the test screen (switching tab/window), going offline, reconnecting (logged as already resolved), and time running out (auto-submitted). Students see a warning that the exam/test is monitored.
+3. Exam board → **Incidents** → **Review** → optional note → **Resolve** (all incidents). The subject teacher who set a school test also sees and can resolve its incidents (Results page). Open incidents are counted on the exam board overview.
+4. Limitation until the backend: progress only syncs within one browser; cross-device real-time comes with the backend.
+
 ---
 
 ## 6. Pages and routes
@@ -139,7 +166,7 @@ Tech: Next.js 16 (App Router, Turbopack), React 19, TypeScript, plain CSS, `luci
 | Exam board (`exam-board`) | calendar, papers, school-tests, candidates, live, incidents, results, reports, spaces, profile |
 | Class teacher (`class-teacher`) | my-class, attendance, classwork, spaces, assessments, messages, reports, profile |
 | Subject teacher (`subject-teacher`) | subjects, classes, timetable, classwork, assessments, results, messages, spaces, profile |
-| Student (`student`) | timetable, subjects, assignments, assessments, results, resources, spaces, messages, profile, help |
+| Student (`student`) | timetable, subjects, assignments, assessments, results, resources, spaces, messages, fees, profile, help |
 
 **One page for every test:** `/platform/assessment?id=<id>&mode=questions|marking|take|result` — shown inside the signed-in person's own workspace.
 
@@ -172,6 +199,10 @@ apps/website/
         people-tools.tsx          placing people (class manager, rosters, my classes/subjects, year lists)
         test-tools.tsx            question builder, test player, marking, results
         attendance-tools.tsx      register, charts, rates, follow-ups
+        timetable-tools.tsx       timetable editor, weekly views, today's lessons
+        classwork-tools.tsx       set work, submit, mark & return
+        finance-tools.tsx         fees, balances, payments, verification, student fees
+        live-tools.tsx            live exam monitoring, incidents
         dev-navigator.tsx         floating DEV button
   lib/
     demo-store.ts                 ★ TEMPORARY data layer (browser localStorage) — every rule above lives here
@@ -201,6 +232,13 @@ Mirrors `lib/demo-store.ts`. Every record belongs to an `institutionId` (multi-t
 | **Attempt** | id, assessmentId, studentId, studentName, startedAt, submittedAt, answers{questionId: value}, scores{questionId: marks} | Unique per student per assessment |
 | **AttendanceRecord** | id, institutionId, date, yearGroup, className, marks{studentId: present/late/absent}, takenBy, takenByName | Unique per class per date |
 | **SpaceMessage** | id, institutionId, space, userId, userName, text, createdAt | Spaces: class-space, staff-room, year-team, exam-team, teachers, student-space |
+| **Lesson** (timetable) | id, institutionId, yearGroup, className, day (1–5), start, end, subject, teacherId?, room? | No overlap per class, no overlap per teacher |
+| **AssignmentTask** (classwork) | id, institutionId, title, instructions, subject, yearGroup, className, dueDate, maxMarks, createdBy, createdByName, createdAt | |
+| **Submission** | id, taskId, studentId, studentName, text, link?, submittedAt, late, mark?, feedback?, returnedAt? | One per student per task; locked once returned. Backend: add file attachments |
+| **FeeItem** | id, institutionId, name, amount, term, yearGroup? (empty = all students), dueDate?, createdAt | |
+| **Payment** (record only) | id, institutionId, studentId, feeItemId, amount, method (cash/bank-transfer/mobile-transfer/cheque/card/other), date, reference?, status (verified/pending), recordedByName, createdAt | A record of money paid outside A-set. Transfers and cheques start pending |
+| **Incident** | id, assessmentId, attemptId, studentId, studentName, type (focus-lost/offline/reconnected/time-up), at, status (open/resolved), note?, resolvedByName? | Exams and school tests (never mocks) |
+| Institution.**currency** | symbol, default ₦ | |
 
 ---
 
@@ -212,7 +250,9 @@ To be built after all front-end stages are complete and tested.
 - **Auth:** email + password (hashed), institution code at sign-in, role checks on every request, password reset by email, temporary passwords for staff created by the admin (force change on first sign-in).
 - **Server-side enforcement of every rule in §2 and §4** (who can create, approve, mark, publish, see). The front end currently enforces them in `demo-store.ts`; the backend must re-check all of them.
 - **Tests:** serve questions **without answers** to students; mark on the server; time limits enforced on the server (`startedAt + duration`).
-- **Real-time** (later): live exam monitoring, incidents, notifications, spaces.
+- **Real-time:** live exam monitoring and incidents must sync across devices (websockets / realtime subscriptions); also notifications and spaces.
+- **Files:** uploads for classwork submissions and resources (object storage).
+- **Payments: none.** A-set will **not** integrate a payment gateway or hold card/bank details (privacy & security decision). It stores payment *records* only; possible later additions are printable receipts and statements.
 - **Email:** contact/demo forms, password reset, result notifications.
 - **Licensing:** institution plan + licence key unlocking large-institution features.
 - **Route protection:** move the access gate from the browser to Next.js middleware once real sessions exist.
@@ -232,21 +272,34 @@ To be built after all front-end stages are complete and tested.
 
 ## 11. Feature status and roadmap
 
-**Built (front end, sample data):** website pages; role-based sign-up/sign-in with access codes; staff account creation; year access grants; class/subject teacher switch; all six workspaces and every sidebar page; mocks, school tests, exams and exam approval; years, classes, subjects; spaces (group chat); notifications; profile & password; admin password reset; forgot password guidance; **placing people; question builder; test player with timer; auto + manual marking; publishing results; student results; attendance register, charts and rates.**
+**Built (front end, sample data):** website pages; role-based sign-up/sign-in with access codes; staff account creation; year access grants; class/subject teacher switch; all six workspaces and every sidebar page; mocks, school tests, exams and exam approval; years, classes, subjects; spaces (group chat); notifications; profile & password; admin password reset; forgot password guidance; placing people; question builder; test player with timer; auto + manual marking; publishing results; student results; attendance register, charts and rates; **timetables; classwork & assignments; finance (fees, payments, verification, student fees); live exam monitoring and incidents.**
 
 **Front-end build plan (three stages, each pushed and tested):**
 - **Stage 1 — done (9 Dec 2026):** taking a test · marking and results · attendance · placing people
-- **Stage 2 — next:** timetables · classwork & assignments · finance · live exam monitoring & incidents
-- **Stage 3:** reports · direct messages · resources · licence keys & feature tiers
+- **Stage 2 — done (9 Dec 2026):** timetables · classwork & assignments · finance · live exam monitoring & incidents
+- **Stage 3 — next:** reports · direct messages · resources · licence keys & feature tiers
 - **Then:** backend (§9).
 
-**Still shown as empty / not working until later:** search bars, contact/demo form sending, legal page text, "This week" dropdowns on charts, Exam board "Open monitoring".
+**Still shown as empty / not working until later:** search bars, contact/demo form sending, legal page text, "This week" dropdowns on charts, file uploads, cross-device live updates.
 
 ---
 
 ## 12. Change log: decisions, bugs and fixes
 
 Newest first.
+
+### 9 Dec 2026 — Corrections after Stage 2
+- **Decision:** payments are **never made through A-set** — only recorded. Wording changed throughout ("Record a payment", "Payment records", student note). Added **mobile transfer** and **cheque** methods; transfers and cheques are pending until verified. Backend plan no longer includes a payment gateway.
+- **Students see their balance** and every recorded payment (guardians may view with them); the admin sees all balances and pending payments.
+- **Changed:** incident logging now covers **exams and school tests**, not mocks. Live monitoring includes school tests on their day. The subject teacher who set a school test can review its incidents. Incident label is now "Left the test screen".
+- **Confirmed:** year admins edit timetables for their own years; class teachers set classwork for their own class; late work accepted but flagged.
+
+### 9 Dec 2026 — Stage 2 features
+- **Added** timetables, classwork & assignments, finance, live exam monitoring & incidents (see §5.5–5.8). Student sidebar gains **Fees**. Settings gains the currency symbol. Exam board "Open monitoring" now works.
+- **Decisions:** admin builds timetables and year admins can edit their own years; subject teachers set work for assigned classes/subjects and class teachers for their own class; late classwork accepted but flagged; fees for all students or one year group; currency ₦ by default. (Incidents initially exams only — extended to school tests, see corrections above.)
+- **Bug fixed:** the Record payment form opened before the fee list loaded, so no fee was selected and the amount was blank — the payment couldn't be saved. It now falls back to the first fee.
+- **Bug fixed:** blocks marked full-width on section pages (e.g. timetables, finance tables, live monitoring) only took half the width. Present since the section pages were added; now full width.
+- **Demo data** now includes a 10A timetable, a Maths worksheet, tuition and lab fees, and two payments (one pending).
 
 ### 9 Dec 2026 — Decisions confirmed after Stage 1
 - **Confirmed:** school test results are published by the subject teacher who set them; exam results by the exam board; a student's own mock shows its result immediately; late counts as attending.

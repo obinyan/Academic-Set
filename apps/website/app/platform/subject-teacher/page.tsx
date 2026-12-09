@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ArrowRight, BarChart3, BellRing, BookOpen, CalendarDays, CheckSquare, ClipboardCheck, FileText, House, Layers3, MessageCircle, UsersRound } from "lucide-react";
 import { EmptyState, Metric, RoleDashboard } from "../_components/role-dashboard";
 import { navFor } from "../_components/workspaces";
+import { TodayLessons } from "../_components/timetable-tools";
 import { MyTeaching, PlacementCountValue } from "../_components/people-tools";
 import { MarkingQueue, ResultsSummary, ToMarkCount } from "../_components/test-tools";
 import { AssessmentTable, CreateAssessmentButton } from "../_components/tools";
@@ -14,8 +15,8 @@ export default function SubjectTeacherPage() {
   return <RoleDashboard role="Subject teacher" subtitle="Subject classes and teaching overview" nav={navFor("subject-teacher")} roleKey="subject-teacher">
     <div className="role-subject-top">
       <article className="student-panel role-panel role-today-classes" id="timetable">
-        <div className="panel-heading"><span className="panel-icon icon-lavender"><CalendarDays /></span><div><h2>Today’s classes</h2><p>Your teaching timetable</p></div><a href="/platform/subject-teacher/timetable" className="panel-action">Timetable <ArrowRight /></a></div>
-        <EmptyState>No classes scheduled.</EmptyState>
+        <div className="panel-heading"><span className="panel-icon icon-lavender"><CalendarDays /></span><div><h2>Today’s classes</h2><p>Your teaching timetable for today</p></div><a href="/platform/subject-teacher/timetable" className="panel-action">Timetable <ArrowRight /></a></div>
+        <TodayLessons scope="teacher" />
       </article>
       <div className="role-metrics-grid compact-metrics"><Metric icon={UsersRound} label="Students taught" value={<PlacementCountValue of="my-students" />} /><Metric icon={Layers3} label="Classes" value={<PlacementCountValue of="my-classes" />} /><Metric icon={ClipboardCheck} label="To mark" value={<ToMarkCount />} /></div>
     </div>

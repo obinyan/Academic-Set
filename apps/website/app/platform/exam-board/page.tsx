@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { AlertTriangle, ArrowRight, BarChart3, CalendarDays, ChevronRight, ClipboardList, FileText, Flag, House, Info, Layers3, Monitor, PencilLine, Radio, UsersRound } from "lucide-react";
 import { EmptyTable, Metric, PanelHead, RoleDashboard } from "../_components/role-dashboard";
 import { navFor } from "../_components/workspaces";
+import { IncidentsTable, LiveExams, LiveValue } from "../_components/live-tools";
 import { AssessmentTable, Count, CreateAssessmentButton } from "../_components/tools";
 
 export const metadata: Metadata = { title: "Exam board workspace | A-set", description: "Exam board dashboard." };
@@ -19,7 +20,7 @@ export default function ExamBoardPage() {
       <Metric icon={CalendarDays} label="Confirmed exams" value={<Count of="exam-calendar" />} />
       <Metric icon={UsersRound} label="Candidates" value={<Count of="students" />} />
       <Metric icon={FileText} label="Papers awaiting review" value={<Count of="exam-queue" />} />
-      <Metric icon={Radio} label="Live exams" />
+      <Metric icon={Radio} label="Live exams" value={<LiveValue of="live" />} />
     </div>
 
     <div className="design-grid two-wide">
@@ -38,16 +39,16 @@ export default function ExamBoardPage() {
     <div className="design-grid exam-grid">
       <article className="student-panel role-panel" id="live">
         <PanelHead icon={Radio} title="Live monitoring" sub="Active formal exam session" />
-        <div className="live-session"><FileText /><span><b>No live exam</b><small>Sessions appear here when an exam starts</small></span></div>
+        <LiveExams compact />
         <div className="mini-stats">
-          <div><UsersRound /><span>Candidates connected<b>—</b></span></div>
-          <div><AlertTriangle /><span>Flagged interruptions<b>—</b></span></div>
+          <div><UsersRound /><span>Candidates in progress<b><LiveValue of="connected" /></b></span></div>
+          <div><AlertTriangle /><span>Open incidents<b><LiveValue of="flags" /></b></span></div>
         </div>
-        <button type="button" className="role-primary-action wide" disabled><Monitor /> Open monitoring <ArrowRight /></button>
+        <a href="/platform/exam-board/live" className="role-primary-action wide"><Monitor /> Open monitoring <ArrowRight /></a>
       </article>
       <article className="student-panel role-panel" id="incidents">
         <PanelHead icon={AlertTriangle} title="Recent incidents" sub="Session events for review and follow-up"><a href="/platform/exam-board/incidents" className="panel-action">View all <ArrowRight /></a></PanelHead>
-        <EmptyTable columns={["Student ID", "Event type", "Timestamp", "Status"]} message="No incidents recorded." />
+        <IncidentsTable limit={4} />
       </article>
       <article className="student-panel role-panel" id="results">
         <PanelHead icon={BarChart3} title="Marking & results" sub="Marking windows and result release" />

@@ -459,3 +459,32 @@
   .q-choices.two{grid-template-columns:1fr 1fr}
   .assess-head{align-items:flex-start}
 }
+
+/* ---------- Stage 2: timetables, classwork, finance, live exams ---------- */
+.tt-editor{display:grid;gap:12px}
+.tt-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.tt-day{display:grid;gap:6px;align-content:start;padding:10px;border-radius:14px;background:rgba(255,255,255,.5);border:1px solid rgba(190,196,235,.4);min-height:120px}
+.tt-day.today{border-color:#7a6ff0;box-shadow:0 0 0 2px rgba(122,111,240,.18)}
+.tt-day h4{margin:0 0 2px;display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#25236b}
+.tt-day h4 small{font-size:9px;font-weight:800;color:#4b3fd6;background:#e8e6ff;padding:2px 6px;border-radius:999px}
+.tt-lesson{display:grid;gap:2px;text-align:left;padding:8px 9px;border-radius:10px;border:1px solid rgba(124,130,198,.3);border-left:3px solid #6558e7;background:#fff;font:inherit;color:#25236b}
+button.tt-lesson{cursor:pointer}
+button.tt-lesson:hover{box-shadow:0 6px 14px rgba(75,67,211,.14)}
+.tt-lesson b{font-size:12px}
+.tt-lesson small{display:flex;align-items:center;gap:4px;font-size:10px;color:#6c6f98}
+.tt-lesson svg{width:11px;height:11px}
+.tt-free{font-size:11px;color:#9a9cc0}
+.date-list li.now{border-color:#7a6ff0;background:#f4f3ff}
+.task-list{display:grid;gap:10px}
+.mini-stats.three{grid-template-columns:repeat(3,minmax(0,1fr))}
+.mini-stats.four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.live-list{display:grid;gap:12px}
+.exam-warning{margin:0;padding:10px 12px;border-radius:12px;background:#fff3dc;color:#8a5a00;font-size:12px;font-weight:600}
+a.role-primary-action.wide{display:flex;color:#fff}
+.mark-q a.q-answer{display:flex;align-items:center;gap:6px;color:#4b3fd6;word-break:break-all}
+.mark-q a.q-answer svg{width:13px;flex:none}
+@media(max-width:1100px){.tt-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:780px){.tt-grid{grid-template-columns:1fr}.mini-stats.three,.mini-stats.four{grid-template-columns:1fr 1fr}}
+/* Full-width blocks on section pages (fix: "wide" blocks were only half width). */
+.section-grid>.admin-wide{grid-column:1/-1}
+.access-segment.methods{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}

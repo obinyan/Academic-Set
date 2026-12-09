@@ -10,6 +10,8 @@ export type Institution = {
   id: string;
   name: string;
   code: string;
+  /** Shown before money amounts, e.g. ₦ */
+  currency?: string;
   teacherCode: string;
   studentCode: string;
   teacherCodeActive: boolean;
@@ -88,6 +90,33 @@ export type Assignment = { id: string; institutionId: string; kind: AssignmentKi
 export type AttendanceMark = "present" | "absent" | "late";
 export type AttendanceRecord = { id: string; institutionId: string; date: string; yearGroup: string; className: string; marks: Record<string, AttendanceMark>; takenBy: string; takenByName: string };
 export type YearGroup = { id: string; institutionId: string; name: string; classes: string[] };
+
+export type Weekday = 1 | 2 | 3 | 4 | 5; // Monday … Friday
+export type Lesson = { id: string; institutionId: string; yearGroup: string; className: string; day: Weekday; start: string; end: string; subject: string; teacherId?: string; room?: string };
+
+export type AssignmentTask = {
+  id: string; institutionId: string; title: string; instructions: string; subject: string; yearGroup: string; className: string;
+  dueDate: string; maxMarks: number; createdBy: string; createdByName: string; createdAt: string;
+};
+export type Submission = {
+  id: string; institutionId: string; taskId: string; studentId: string; studentName: string; text: string; link?: string;
+  submittedAt: string; late: boolean; mark?: number; feedback?: string; returnedAt?: string;
+};
+
+export type FeeItem = { id: string; institutionId: string; name: string; amount: number; term: string; yearGroup?: string; dueDate?: string; createdAt: string };
+/** How the money was paid. Payments are always made OUTSIDE A-set; the platform only records them. */
+export type PaymentMethod = "cash" | "bank-transfer" | "mobile-transfer" | "cheque" | "card" | "other";
+export type Payment = {
+  id: string; institutionId: string; studentId: string; feeItemId: string; amount: number; method: PaymentMethod; date: string; reference?: string;
+  /** Transfers and cheques are "pending" until the admin confirms the money arrived / cleared. */
+  status: "verified" | "pending"; recordedByName: string; createdAt: string;
+};
+
+export type IncidentType = "focus-lost" | "offline" | "reconnected" | "time-up";
+export type Incident = {
+  id: string; institutionId: string; assessmentId: string; attemptId: string; studentId: string; studentName: string;
+  type: IncidentType; at: string; status: "open" | "resolved"; note?: string; resolvedByName?: string;
+};
 export type Subject = { id: string; institutionId: string; name: string };
 export type SpaceMessage = { id: string; institutionId: string; space: string; userId: string; userName: string; text: string; createdAt: string };
 
@@ -102,6 +131,12 @@ type Db = {
   assignments: Assignment[];
   attempts: Attempt[];
   attendance: AttendanceRecord[];
+  lessons: Lesson[];
+  tasks: AssignmentTask[];
+  submissions: Submission[];
+  feeItems: FeeItem[];
+  payments: Payment[];
+  incidents: Incident[];
 };
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -124,7 +159,7 @@ export const ROLE_HOME: Record<Role, string> = {
 
 const KEY = "aset-demo-db-v1";
 const EVENT = "aset-demo-db-change";
-const empty = (): Db => ({ institutions: [], users: [], session: null, assessments: [], years: [], subjects: [], messages: [], assignments: [], attempts: [], attendance: [] });
+const empty = (): Db => ({ institutions: [], users: [], session: null, assessments: [], years: [], subjects: [], messages: [], assignments: [], attempts: [], attendance: [], lessons: [], tasks: [], submissions: [], feeItems: [], payments: [], incidents: [] });
 
 function read(): Db {
   if (typeof window === "undefined") return empty();
@@ -198,6 +233,7 @@ export function signUpAdmin(input: { institutionName: string; name: string; emai
     id: id(),
     name: input.institutionName.trim(),
     code: randomCode("AS", 5),
+    currency: "₦",
     teacherCode: randomCode("TCH"),
     studentCode: randomCode("STU"),
     teacherCodeActive: true,
@@ -366,7 +402,8 @@ function sessionUser(db: Db) {
 export function institutionContent(institutionId: string) {
   const db = read();
   const mine = <T extends { institutionId: string }>(list: T[]) => list.filter((x) => x.institutionId === institutionId);
-  return { assessments: mine(db.assessments), years: mine(db.years), subjects: mine(db.subjects), messages: mine(db.messages), assignments: mine(db.assignments), attempts: mine(db.attempts), attendance: mine(db.attendance) };
+  return { assessments: mine(db.assessments), years: mine(db.years), subjects: mine(db.subjects), messages: mine(db.messages), assignments: mine(db.assignments), attempts: mine(db.attempts), attendance: mine(db.attendance),
+    lessons: mine(db.lessons), tasks: mine(db.tasks), submissions: mine(db.submissions), feeItems: mine(db.feeItems), payments: mine(db.payments), incidents: mine(db.incidents) };
 }
 
 /** Who may create what: anyone → mock; subject teacher → school test; exam board → exam. */
@@ -632,13 +669,14 @@ export function saveAnswer(attemptId: string, questionId: string, value: AnswerV
   write(db);
 }
 
-export function submitAttempt(attemptId: string) {
+export function submitAttempt(attemptId: string, reason?: "time-up") {
   const db = read();
   const me = sessionUser(db);
   const t = db.attempts.find((x) => x.id === attemptId);
   const a = t && db.assessments.find((x) => x.id === t.assessmentId);
   if (!me || !t || !a || t.studentId !== me.user.id || t.submittedAt) return;
   t.submittedAt = new Date().toISOString();
+  if (reason === "time-up" && a.kind !== "mock") db.incidents.push({ id: id(), institutionId: a.institutionId, assessmentId: a.id, attemptId: t.id, studentId: t.studentId, studentName: t.studentName, type: "time-up", at: t.submittedAt, status: "open" });
   // Objective questions are marked automatically.
   for (const q of a.questions) {
     if (q.type === "short") continue;
@@ -685,6 +723,198 @@ export function saveAttendance(date: string, yearGroup: string, className: strin
   return { ok: true, value: true };
 }
 
+// ---------- Timetables ----------
+
+/** The general admin can edit any class's timetable; a year admin can edit classes in their years. */
+function canEditTimetable(db: Db, yearGroup: string) {
+  const me = sessionUser(db);
+  if (!me) return null;
+  if (me.user.roles.includes("admin")) return me;
+  if (me.role === "year-admin" && (me.user.yearGroups ?? []).some((y) => same(y, yearGroup))) return me;
+  return null;
+}
+
+export function saveLesson(input: Omit<Lesson, "id" | "institutionId"> & { id?: string }): Result<Lesson> {
+  const db = read();
+  const me = canEditTimetable(db, input.yearGroup);
+  if (!me) return { ok: false, error: "Only the general admin or this year’s admin can edit this timetable." };
+  if (!input.subject.trim() || !input.start || !input.end) return { ok: false, error: "Add a subject, start time and end time." };
+  if (input.end <= input.start) return { ok: false, error: "The lesson must end after it starts." };
+  const clash = db.lessons.find((l) => l.id !== input.id && l.institutionId === me.user.institutionId && l.day === input.day && l.start < input.end && input.start < l.end &&
+    ((same(l.yearGroup, input.yearGroup) && same(l.className, input.className)) || (!!input.teacherId && l.teacherId === input.teacherId)));
+  if (clash) return { ok: false, error: same(clash.className, input.className) ? `This class already has ${clash.subject} at ${clash.start}–${clash.end}.` : `That teacher is already teaching ${clash.className} at ${clash.start}–${clash.end}.` };
+  const lesson: Lesson = { ...input, id: input.id ?? id(), institutionId: me.user.institutionId, subject: input.subject.trim(), room: input.room?.trim() || undefined, teacherId: input.teacherId || undefined };
+  db.lessons = db.lessons.filter((l) => l.id !== lesson.id);
+  db.lessons.push(lesson);
+  write(db);
+  return { ok: true, value: lesson };
+}
+
+export function deleteLesson(lessonId: string) {
+  const db = read();
+  const l = db.lessons.find((x) => x.id === lessonId);
+  if (!l || !canEditTimetable(db, l.yearGroup)) return;
+  db.lessons = db.lessons.filter((x) => x.id !== lessonId);
+  write(db);
+}
+
+// ---------- Classwork & assignments ----------
+
+/** Subject teachers set work for classes they teach; class teachers for their own class. */
+export function canSetWorkFor(db: Pick<Db, "assignments">, userId: string, yearGroup: string, className: string, subject?: string) {
+  return db.assignments.some((a) => a.userId === userId && same(a.yearGroup, yearGroup) && same(a.className, className) &&
+    (a.kind === "class-teacher" || (a.kind === "subject-teacher" && (!subject || same(a.subject, subject)))));
+}
+
+export function createTask(input: { title: string; instructions: string; subject: string; yearGroup: string; className: string; dueDate: string; maxMarks: number }): Result<AssignmentTask> {
+  const db = read();
+  const me = sessionUser(db);
+  if (!me) return { ok: false, error: "Sign in first." };
+  if (!canSetWorkFor(db, me.user.id, input.yearGroup, input.className, input.subject)) return { ok: false, error: "You can only set work for classes (and subjects) you’ve been assigned." };
+  const t: AssignmentTask = { id: id(), institutionId: me.user.institutionId, title: input.title.trim(), instructions: input.instructions.trim(), subject: input.subject.trim(), yearGroup: input.yearGroup, className: input.className, dueDate: input.dueDate, maxMarks: input.maxMarks, createdBy: me.user.id, createdByName: me.user.name, createdAt: new Date().toISOString() };
+  db.tasks.push(t);
+  write(db);
+  return { ok: true, value: t };
+}
+
+export function deleteTask(taskId: string) {
+  const db = read();
+  const me = sessionUser(db);
+  if (!me) return;
+  const t = db.tasks.find((x) => x.id === taskId && x.createdBy === me.user.id);
+  if (!t) return;
+  db.tasks = db.tasks.filter((x) => x.id !== taskId);
+  db.submissions = db.submissions.filter((x) => x.taskId !== taskId);
+  write(db);
+}
+
+export function submitWork(taskId: string, text: string, link?: string): Result<Submission> {
+  const db = read();
+  const me = sessionUser(db);
+  const t = db.tasks.find((x) => x.id === taskId);
+  if (!me || !t || me.role !== "student") return { ok: false, error: "Only students submit work." };
+  const place = db.assignments.find((a) => a.kind === "student" && a.userId === me.user.id);
+  if (!place || !same(place.yearGroup, t.yearGroup) || !same(place.className, t.className)) return { ok: false, error: "This work isn’t set for your class." };
+  if (!text.trim() && !link?.trim()) return { ok: false, error: "Write your answer or add a link." };
+  const existing = db.submissions.find((x) => x.taskId === taskId && x.studentId === me.user.id);
+  if (existing?.returnedAt) return { ok: false, error: "Your teacher has already marked this work." };
+  const now = new Date().toISOString();
+  const sub: Submission = { id: existing?.id ?? id(), institutionId: t.institutionId, taskId, studentId: me.user.id, studentName: me.user.name, text: text.trim(), link: link?.trim() || undefined, submittedAt: now, late: now.slice(0, 10) > t.dueDate };
+  db.submissions = db.submissions.filter((x) => x.id !== sub.id);
+  db.submissions.push(sub);
+  write(db);
+  return { ok: true, value: sub };
+}
+
+export function returnWork(submissionId: string, mark: number, feedback: string) {
+  const db = read();
+  const me = sessionUser(db);
+  const sub = db.submissions.find((x) => x.id === submissionId);
+  const t = sub && db.tasks.find((x) => x.id === sub.taskId);
+  if (!me || !sub || !t || t.createdBy !== me.user.id) return;
+  sub.mark = Math.max(0, Math.min(t.maxMarks, mark));
+  sub.feedback = feedback.trim() || undefined;
+  sub.returnedAt = new Date().toISOString();
+  write(db);
+}
+
+// ---------- Finance ----------
+
+export function setCurrency(symbol: string) {
+  const db = read();
+  const inst = adminInstitution(db);
+  if (!inst) return;
+  inst.currency = symbol.trim() || "₦";
+  write(db);
+}
+
+export function createFeeItem(input: { name: string; amount: number; term: string; yearGroup?: string; dueDate?: string }): Result<FeeItem> {
+  const db = read();
+  const inst = adminInstitution(db);
+  if (!inst) return { ok: false, error: "Only a general admin can create fees." };
+  if (!input.name.trim() || !(input.amount > 0)) return { ok: false, error: "Add a name and an amount above zero." };
+  const f: FeeItem = { id: id(), institutionId: inst.id, name: input.name.trim(), amount: input.amount, term: input.term.trim(), yearGroup: input.yearGroup?.trim() || undefined, dueDate: input.dueDate || undefined, createdAt: new Date().toISOString() };
+  db.feeItems.push(f);
+  write(db);
+  return { ok: true, value: f };
+}
+
+export function deleteFeeItem(feeItemId: string): Result<true> {
+  const db = read();
+  const inst = adminInstitution(db);
+  if (!inst) return { ok: false, error: "Only a general admin can remove fees." };
+  if (db.payments.some((p) => p.feeItemId === feeItemId)) return { ok: false, error: "Payments have been recorded against this fee, so it can’t be removed." };
+  db.feeItems = db.feeItems.filter((f) => !(f.id === feeItemId && f.institutionId === inst.id));
+  write(db);
+  return { ok: true, value: true };
+}
+
+/** Which fees apply to a student: fees for everyone, plus fees for the student's year group. */
+export function feesForStudent(feeItems: FeeItem[], assignments: Assignment[], studentId: string) {
+  const place = assignments.find((a) => a.kind === "student" && a.userId === studentId);
+  return feeItems.filter((f) => !f.yearGroup || (!!place && same(f.yearGroup, place.yearGroup)));
+}
+
+/** Methods whose money has to be confirmed before it counts as paid. */
+export const PENDING_METHODS: PaymentMethod[] = ["bank-transfer", "mobile-transfer", "cheque"];
+
+/** Records a payment that was made outside A-set (A-set never takes payments). */
+export function recordPayment(input: { studentId: string; feeItemId: string; amount: number; method: PaymentMethod; date: string; reference?: string }): Result<Payment> {
+  const db = read();
+  const inst = adminInstitution(db);
+  const admin = currentAdmin(db);
+  if (!inst || !admin) return { ok: false, error: "Only a general admin can record payments." };
+  if (!(input.amount > 0)) return { ok: false, error: "Enter an amount above zero." };
+  const p: Payment = { id: id(), institutionId: inst.id, studentId: input.studentId, feeItemId: input.feeItemId, amount: input.amount, method: input.method, date: input.date, reference: input.reference?.trim() || undefined,
+    status: PENDING_METHODS.includes(input.method) ? "pending" : "verified", recordedByName: admin.name, createdAt: new Date().toISOString() };
+  db.payments.push(p);
+  write(db);
+  return { ok: true, value: p };
+}
+
+export function verifyPayment(paymentId: string) {
+  const db = read();
+  const inst = adminInstitution(db);
+  const p = inst && db.payments.find((x) => x.id === paymentId && x.institutionId === inst.id);
+  if (!p) return;
+  p.status = "verified";
+  write(db);
+}
+
+export function deletePayment(paymentId: string) {
+  const db = read();
+  const inst = adminInstitution(db);
+  if (!inst) return;
+  db.payments = db.payments.filter((x) => !(x.id === paymentId && x.institutionId === inst.id));
+  write(db);
+}
+
+// ---------- Live exams & incidents ----------
+
+/** Logged automatically during exams and school tests (not mocks): focus lost, offline, reconnected, time ran out. */
+export function logIncident(attemptId: string, type: IncidentType) {
+  const db = read();
+  const me = sessionUser(db);
+  const t = db.attempts.find((x) => x.id === attemptId);
+  const a = t && db.assessments.find((x) => x.id === t.assessmentId);
+  if (!me || !t || !a || a.kind === "mock" || t.studentId !== me.user.id) return;
+  db.incidents.push({ id: id(), institutionId: a.institutionId, assessmentId: a.id, attemptId, studentId: t.studentId, studentName: t.studentName, type, at: new Date().toISOString(), status: type === "reconnected" ? "resolved" : "open" });
+  write(db);
+}
+
+export function resolveIncident(incidentId: string, note: string) {
+  const db = read();
+  const me = sessionUser(db);
+  const inc = db.incidents.find((x) => x.id === incidentId);
+  const a = inc && db.assessments.find((x) => x.id === inc.assessmentId);
+  // The exam board reviews every incident; the subject teacher who set a school test can review its incidents too.
+  if (!me || !inc || !a || inc.institutionId !== me.user.institutionId || !(me.role === "exam-board" || (a.kind === "school-test" && a.createdBy === me.user.id))) return;
+  inc.status = "resolved";
+  inc.note = note.trim() || undefined;
+  inc.resolvedByName = me.user.name;
+  write(db);
+}
+
 // ---------- Developer tools ----------
 
 export const DEMO_PASSWORD = "demo1234";
@@ -710,9 +940,10 @@ export function loadDemoData() {
     db.assignments = db.assignments.filter((x) => x.institutionId !== old.id);
     db.attempts = db.attempts.filter((x) => x.institutionId !== old.id);
     db.attendance = db.attendance.filter((x) => x.institutionId !== old.id);
+    for (const k of ["lessons", "tasks", "submissions", "feeItems", "payments", "incidents"] as const) (db[k] as { institutionId: string }[]) = (db[k] as { institutionId: string }[]).filter((x) => x.institutionId !== old.id);
     db.institutions = db.institutions.filter((i) => i.id !== old.id);
   }
-  const institution: Institution = { id: id(), name: "A-set Demo Academy", ...DEMO_INSTITUTION, teacherCodeActive: true, studentCodeActive: true, createdAt: new Date().toISOString() };
+  const institution: Institution = { id: id(), name: "A-set Demo Academy", currency: "₦", ...DEMO_INSTITUTION, teacherCodeActive: true, studentCodeActive: true, createdAt: new Date().toISOString() };
   db.institutions.push(institution);
   for (const a of DEMO_ACCOUNTS) {
     db.users = db.users.filter((u) => norm(u.email) !== norm(a.email));
@@ -753,6 +984,23 @@ export function loadDemoData() {
       q("short", "Explain in one sentence what a variable is.", 3, "A letter or symbol that stands for an unknown or changing number."),
     ],
   });
+
+  // Stage 2 sample data: a 10A timetable, an assignment, fees and payments.
+  const L = (day: Weekday, start: string, end: string, subject: string, teacherId?: string, room?: string) => db.lessons.push({ id: id(), institutionId: institution.id, yearGroup: "Year 10", className: "10A", day, start, end, subject, teacherId, room });
+  for (const day of [1, 2, 3, 4, 5] as Weekday[]) {
+    L(day, "08:30", "09:30", "Mathematics", sade.id, "Room 4");
+    L(day, "09:30", "10:30", day % 2 ? "English" : "Biology", day % 2 ? chidi.id : undefined, "Room 2");
+  }
+  db.lessons.push({ id: id(), institutionId: institution.id, yearGroup: "Year 10", className: "10B", day: 1, start: "10:45", end: "11:45", subject: "Mathematics", teacherId: sade.id, room: "Room 4" });
+  const due = new Date(); due.setDate(due.getDate() + 3);
+  db.tasks.push({ id: id(), institutionId: institution.id, title: "Linear equations worksheet", instructions: "Solve questions 1–10 on page 42. Show your working.", subject: "Mathematics", yearGroup: "Year 10", className: "10A", dueDate: due.toISOString().slice(0, 10), maxMarks: 10, createdBy: sade.id, createdByName: sade.name, createdAt: new Date().toISOString() });
+  const tuition: FeeItem = { id: id(), institutionId: institution.id, name: "Tuition", amount: 150000, term: "First term", createdAt: new Date().toISOString() };
+  const lab: FeeItem = { id: id(), institutionId: institution.id, name: "Science lab fee", amount: 20000, term: "First term", yearGroup: "Year 10", createdAt: new Date().toISOString() };
+  db.feeItems.push(tuition, lab);
+  db.payments.push(
+    { id: id(), institutionId: institution.id, studentId: tobi.id, feeItemId: tuition.id, amount: 100000, method: "bank-transfer", date: today, reference: "TRF-2041", status: "pending", recordedByName: "Ada Admin", createdAt: new Date().toISOString() },
+    { id: id(), institutionId: institution.id, studentId: byEmail("amaka.obi@demo.aset").id, feeItemId: tuition.id, amount: 150000, method: "cash", date: today, status: "verified", recordedByName: "Ada Admin", createdAt: new Date().toISOString() },
+  );
 
   // Last few school days of attendance for 10A.
   const ids10A = db.assignments.filter((a) => a.kind === "student" && a.institutionId === institution.id && a.className === "10A").map((a) => a.userId);

@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowDown, ArrowLeft, ArrowUp, Check, CircleCheck, Clock, Eye, EyeOff, Plus, Save, Send, Trash2 } from "lucide-react";
 import {
-  attemptScore, canEditAssessment, gradeFor, isForStudent, markAnswer, newQuestionId, publishResults, ROLE_HOME, saveAnswer, saveQuestions, startAttempt, submitAttempt, totalMarks,
+  attemptScore, canEditAssessment, gradeFor, isForStudent, logIncident, markAnswer, newQuestionId, publishResults, ROLE_HOME, saveAnswer, saveQuestions, startAttempt, submitAttempt, totalMarks,
   type AnswerValue, type Assessment, type Attempt, type Question, type QuestionType, type Role,
 } from "@/lib/demo-store";
 import { useSession } from "./session";
@@ -125,7 +125,24 @@ export function TestPlayer({ a }: { a: Assessment }) {
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState(false);
 
-  useEffect(() => { if (t && !t.submittedAt && left === 0) submitAttempt(t.id); }, [t, left]);
+  useEffect(() => { if (t && !t.submittedAt && left === 0) submitAttempt(t.id, "time-up"); }, [t, left]);
+
+  // Exams and school tests are monitored (mocks are not): leaving the screen or losing the connection is logged.
+  const live = !!t && !t.submittedAt && a.kind !== "mock";
+  const attemptId = t?.id;
+  useEffect(() => {
+    if (!live || !attemptId) return;
+    let last = 0;
+    const away = () => { if (Date.now() - last > 3000) { last = Date.now(); logIncident(attemptId, "focus-lost"); } };
+    const onVis = () => { if (document.visibilityState === "hidden") away(); };
+    const off = () => logIncident(attemptId, "offline");
+    const on = () => logIncident(attemptId, "reconnected");
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("blur", away);
+    window.addEventListener("offline", off);
+    window.addEventListener("online", on);
+    return () => { document.removeEventListener("visibilitychange", onVis); window.removeEventListener("blur", away); window.removeEventListener("offline", off); window.removeEventListener("online", on); };
+  }, [live, attemptId]);
 
   if (!user) return null;
   if (!isForStudent(a, user.id, assignments)) return <Empty>This test isn’t set for your class.</Empty>;
@@ -135,7 +152,7 @@ export function TestPlayer({ a }: { a: Assessment }) {
     const opensLater = a.date > today();
     return <div className="test-start student-panel">
       <h3>Before you start</h3>
-      <ul className="check-list"><li><Clock /> You have {a.durationMins} minutes once you start. The timer keeps running if you leave the page.</li><li><Check /> {a.questions.length} questions, {totalMarks(a)} marks. Answers save as you go.</li><li><Send /> The test submits automatically when time runs out.</li></ul>
+      <ul className="check-list"><li><Clock /> You have {a.durationMins} minutes once you start. The timer keeps running if you leave the page.</li><li><Check /> {a.questions.length} questions, {totalMarks(a)} marks. Answers save as you go.</li><li><Send /> The test submits automatically when time runs out.</li>{a.kind !== "mock" && <li><Check /> This {a.kind === "exam" ? "exam" : "test"} is monitored: leaving the page or going offline is recorded.</li>}</ul>
       {opensLater ? <p className="auth-status">This test opens on {a.date}.</p> : !a.questions.length ? <p className="auth-status">This test doesn’t have any questions yet.</p>
         : <button type="button" className="role-primary-action wide" onClick={() => { const r = startAttempt(a.id); if (!r.ok) setError(r.error); }}>Start test</button>}
       {error && <p className="auth-status">{error}</p>}
@@ -145,6 +162,7 @@ export function TestPlayer({ a }: { a: Assessment }) {
   const answered = a.questions.filter((q) => t.answers[q.id] !== undefined && t.answers[q.id] !== "").length;
   const mm = Math.floor((left ?? 0) / 60000), ss = Math.floor(((left ?? 0) % 60000) / 1000);
   return <div className="test-player">
+    {a.kind !== "mock" && <p className="exam-warning">This {a.kind === "exam" ? "exam" : "test"} is monitored. Leaving this page or losing your connection is recorded{a.kind === "exam" ? " for the exam board" : " for your teacher and the exam board"}.</p>}
     <div className={`test-timer ${left !== null && left < 60_000 ? "low" : ""}`}><Clock /> {String(mm).padStart(2, "0")}:{String(ss).padStart(2, "0")} left<span>{answered}/{a.questions.length} answered</span></div>
     {a.questions.map((q, i) => <article key={q.id} className="q-card take">
       <div className="q-card-head"><b>Question {i + 1}</b><small>{q.marks} {q.marks === 1 ? "mark" : "marks"}</small></div>

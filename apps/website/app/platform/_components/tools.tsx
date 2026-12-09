@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { Bell, CalendarDays, Check, ClipboardList, FileText, KeyRound, Pencil, Plus, Send, Trash2, X } from "lucide-react";
 import {
   addClass, addSubject, addYear, approveExam, canCreate, changePassword, createAssessment, deleteAssessment, institutionUsers,
-  postMessage, removeClass, removeSubject, removeUser, removeYear, renameInstitution, resetPassword, ROLE_LABEL, updateProfile,
+  postMessage, setCurrency, removeClass, removeSubject, removeUser, removeYear, renameInstitution, resetPassword, ROLE_LABEL, updateProfile,
   isForStudent, totalMarks,
   type Assessment, type AssessmentKind, type Assignment, type Role, type User,
 } from "@/lib/demo-store";
@@ -346,8 +346,9 @@ export function InstitutionSettings() {
   const { institution, user } = useSession();
   const [saved, setSaved] = useState(false);
   if (!institution || !user?.roles.includes("admin")) return <Empty>Sign in as a general admin to change institution settings.</Empty>;
-  return <form className="admin-form" onSubmit={(e) => { e.preventDefault(); setSaved(renameInstitution(String(new FormData(e.currentTarget).get("name")))); }}>
+  return <form className="admin-form" onSubmit={(e) => { e.preventDefault(); const d = new FormData(e.currentTarget); setCurrency(String(d.get("currency"))); setSaved(renameInstitution(String(d.get("name")))); }}>
     <label>Institution name<input name="name" defaultValue={institution.name} required /></label>
+    <label>Currency symbol (used in Finance)<input name="currency" defaultValue={institution.currency ?? "₦"} maxLength={4} placeholder="₦" /></label>
     <label>Institution code<input value={institution.code} readOnly /></label>
     <button type="submit" className="role-primary-action">Save changes</button>
     {saved && <p className="auth-status ok">Saved.</p>}

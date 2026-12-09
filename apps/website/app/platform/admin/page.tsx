@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Activity, AlertTriangle, BarChart3, BookOpen, CalendarCheck, CalendarDays, ChevronDown, ClipboardCheck, Clock, House, Layers3, MessageSquare, Settings2, UserPlus, UserRound, UsersRound, Wallet } from "lucide-react";
 import { EmptyChart, EmptyState, PanelHead, RoleDashboard } from "../_components/role-dashboard";
 import { navFor } from "../_components/workspaces";
+import { FinanceValue } from "../_components/finance-tools";
 import { AttendanceByGroup, AttendanceChart } from "../_components/attendance-tools";
 import { ActivityFeed, Count, UpcomingList, YearRows } from "../_components/tools";
 import { AdminManagement, AdminMetrics, InstitutionBadge } from "./admin-console";
@@ -12,7 +13,7 @@ export const metadata: Metadata = { title: "Admin workspace | A-set", descriptio
 const attention = [
   { icon: ClipboardCheck, title: "School tests filed by subject teachers", sub: "Graded and non-graded tests to follow up", count: <Count of="school-tests" />, href: "/platform/admin/assessments" },
   { icon: BookOpen, title: "Exam papers in exam board review", sub: "Papers the exam board is reviewing", count: <Count of="exam-queue" />, href: "/platform/admin/assessments" },
-  { icon: Wallet, title: "Fee records needing reconciliation", sub: "Records to review and reconcile", count: "—", href: "/platform/admin/finance" },
+  { icon: Wallet, title: "Payments to verify", sub: "Bank transfers waiting for confirmation", count: <FinanceValue of="pending" />, href: "/platform/admin/finance" },
   { icon: UserRound, title: "Student record requests", sub: "Requests waiting to be processed", count: "—", href: "/platform/admin/students" },
 ];
 
