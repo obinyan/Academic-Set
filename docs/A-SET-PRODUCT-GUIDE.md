@@ -1,0 +1,286 @@
+# A-set — Product & Build Guide
+
+> **Living document.** Every change to how A-set works — new features, rule changes, bugs found and fixed — is recorded here. It is the reference for how the product behaves today and the blueprint for building the backend.
+>
+> Location: `docs/A-SET-PRODUCT-GUIDE.md` · Last updated: **9 Dec 2026** (Stage 1 complete, decisions confirmed)
+
+---
+
+## Contents
+1. [What A-set is](#1-what-a-set-is)
+2. [Roles and who can do what](#2-roles-and-who-can-do-what)
+3. [Getting in: sign-up, sign-in, access codes](#3-getting-in-sign-up-sign-in-access-codes)
+4. [Tests and exams: the rules](#4-tests-and-exams-the-rules)
+5. [Feature flows](#5-feature-flows)
+6. [Pages and routes](#6-pages-and-routes)
+7. [Project structure](#7-project-structure)
+8. [Data model (backend blueprint)](#8-data-model-backend-blueprint)
+9. [Backend plan](#9-backend-plan)
+10. [Developer tools and testing](#10-developer-tools-and-testing)
+11. [Feature status and roadmap](#11-feature-status-and-roadmap)
+12. [Change log: decisions, bugs and fixes](#12-change-log-decisions-bugs-and-fixes)
+
+---
+
+## 1. What A-set is
+
+A-set is a **learning platform for educational institutions** — from a small lecture house with two staff and 50 students, to schools and universities with hundreds of students and staff. It connects institution management with students: people, classes, tests and exams, marking and results, attendance, and group spaces.
+
+**Two parts, one Next.js app** (`apps/website`):
+- **Public website** — homepage, How it works, Contact & Help, Privacy/Terms/Accessibility.
+- **Platform** — sign-up/sign-in and six role workspaces under `/platform/...`.
+
+**Institution sizes (planned, not built):** for now anyone can sign up as an admin and create an institution. Later, larger institutions get a **licence key** that unlocks extra features (e.g. year admins and exam board); smaller institutions sign up normally with fewer features and the admin covers those duties.
+
+Tech: Next.js 16 (App Router, Turbopack), React 19, TypeScript, plain CSS, `lucide-react` icons, pnpm workspace. Deployed on Vercel (Root Directory `apps/website`).
+
+---
+
+## 2. Roles and who can do what
+
+| Role | How they get an account | Main job |
+|---|---|---|
+| **General admin** | Signs up and creates the institution | Controls everything: access codes, staff accounts, years/classes/subjects, placing people, settings |
+| **Year admin** | Created by the general admin (cannot sign up) | Monitors one year group (more only if the admin grants them) |
+| **Exam board** | Created by the general admin (cannot sign up) | Creates and approves exams, monitors every test and exam, publishes exam results |
+| **Class teacher** | Signs up with the teacher access code, picks "Class teacher" | Runs one class: register, roster, class space, mock tests |
+| **Subject teacher** | Signs up with the teacher access code, picks "Subject teacher" | Teaches subjects in classes: school tests, mocks, marking, publishing results |
+| **Student** | Signs up with the student access code | Takes tests, sees results, attendance, spaces |
+
+**Rules**
+- A teacher can be **both** class and subject teacher. From inside their workspace they click "Add … workspace" and can then switch between the two dashboards.
+- A **year admin manages one year**. Only the general admin can give them access to more years (Staff accounts → "+ Add year"). The year the login was created for can't be removed.
+- **Year admins and the school admin monitor** tests and exams; they don't create or approve them.
+- One **class teacher per class**, one class per class teacher.
+- A student sits in **one class** at a time.
+
+---
+
+## 3. Getting in: sign-up, sign-in, access codes
+
+**Create account** (`/platform/create-account`) asks "What are you signing up as?"
+- **Admin** → institution name + their details → creates the institution, an **institution code** (`AS-XXXXX`), a **teacher access code** (`TCH-XXXXXX`) and a **student access code** (`STU-XXXXXX`).
+- **Teacher** → "Class teacher or Subject teacher?" → institution code + teacher access code + details.
+- **Student** → institution code + student access code + details.
+
+**Sign in** (`/platform/sign-in`) asks "Who are you signing in as?"
+- **Student** · **Teacher** (lands on their class or subject workspace) · **Staff & Admin** (tabs: General admin / Year admin / Exam board).
+- Picking an option the account doesn't have → "This account doesn't have access to the option you selected."
+- Visiting a workspace while signed out sends you to the right sign-in option (e.g. `/platform/sign-in?as=staff&staffRole=exam-board`).
+
+**Access codes** (admin overview → Institution & access codes): copy, replace with a new code (old one stops working), or turn sign-ups off/on.
+
+**Staff accounts:** the admin creates year admin / exam board logins and is shown a temporary password once to share.
+
+**Passwords:** anyone can change theirs at *Profile & password* (account menu). Forgot password (`/platform/forgot-password`): students, teachers, year admins and exam board ask their general admin, who resets it from Students/Staff and gets a new temporary password. A general admin who is locked out contacts A-set support (email reset comes with the backend).
+
+---
+
+## 4. Tests and exams: the rules
+
+| Type | Who creates it | Approval | Who it's for | Who marks & publishes results |
+|---|---|---|---|---|
+| **Mock test** | Students, class teachers, subject teachers | None — published straight away | Student's own mock: only them. Teacher's mock: their year/class | Student's own mock: result shown **immediately** on submit. Teacher's mock: the teacher |
+| **School test** | **Subject teachers only** | Self-approved by the subject teacher, **filed** with the exam board, year admin and school admin | The year (and class, if set) | The subject teacher who set it |
+| **Exam** | **Exam board only** | Goes to the exam board **approval queue**; once approved it's "Confirmed" and on the exam calendar | The year (and class, if set) | The exam board |
+
+- A school test is marked **graded** (counts towards the student's school grade) or **non-graded** (a check on strengths and what to teach next).
+- **Who can see what:** students see only tests set for their placed year/class (plus their own mocks). Year admins see school tests and exams for their selected year. The exam board and general admin see all school tests and exams. Mocks are private to their creator (and their students).
+- A test **opens on its scheduled date** and needs at least one question before students can start.
+- Once a student has submitted, the test's **questions are locked**.
+- **Grades:** A ≥ 75%, B ≥ 60%, C ≥ 50%, D ≥ 45%, E ≥ 40%, F below 40%. *(Confirmed 9 Dec 2026. Later this could become a per-institution setting.)*
+
+---
+
+## 5. Feature flows
+
+### 5.1 Placing people (Stage 1)
+1. Admin → **Years & classes**: add years (e.g. "Year 10", "JSS 1", "100 Level") and classes ("10A").
+2. Admin → **Academics**: add subjects.
+3. On a class → **Manage**: set the class teacher, add students (moving a student from another class moves them), assign subject teachers per subject.
+4. Admin → **Students**: change any student's class from the Class dropdown.
+5. Effects: class teacher sees their roster and register; subject teacher sees "My classes" / "My subjects"; year admin sees year students, classes and teachers; students see tests for their class.
+
+### 5.2 Taking a test (Stage 1)
+1. Teacher/exam board/student creates the test (modal) → lands on the **question builder** (`/platform/assessment?id=…&mode=questions`).
+2. Question types: **multiple choice** (tick the correct option), **true/false**, **short answer** (with a model answer only markers see). Each has marks. Reorder, delete, save.
+3. Student → Assessments → **Start** → "Before you start" (time, questions, marks) → **Start test**.
+4. Timer counts down from the duration; answers **save as you go**; leaving the page doesn't stop the timer. **Auto-submits** when time is up. Manual submit asks for confirmation.
+
+### 5.3 Marking and results (Stage 1)
+1. On submit, **multiple choice and true/false are marked automatically**.
+2. Marker (test creator; exam board for exams) → **Marking & results**: submitted count vs expected students, answers to mark, average, publish state; open each submission, score short answers against the model answer; see who hasn't submitted.
+3. **Publish results** (can unpublish). Before publishing, students see "Submitted — results will be published by your teacher / the exam board".
+4. Student → **Results**: score, %, grade; open a result to see each question, their answer and the correct answer.
+5. Teachers see **To mark** counts and a **marking queue**; admins/year admins/exam board see a **Results** summary (submissions, averages, published or not).
+
+### 5.4 Attendance (Stage 1)
+1. Class teacher → **Attendance** → **Take the register**: pick a date (today by default, no future dates), mark each student **Present / Late / Absent** (or "Mark all present"), save. Re-saving a date updates it.
+2. **Late counts as attending.** Rates = (present + late) ÷ marks recorded.
+3. Charts cover the **last 5 school days** (weekdays): class (class teacher), by class (year admin), institution (admin). Rates by year group (admin) and by class (year admin).
+4. **Follow-ups:** students absent 2+ of the last 5 school days.
+5. Students see their own attendance (My timetable → My attendance).
+6. The general admin can also save a register (for cover).
+
+---
+
+## 6. Pages and routes
+
+**Website:** `/`, `/how-it-works`, `/contact`, `/privacy`, `/terms`, `/accessibility`
+
+**Access:** `/platform/sign-in`, `/platform/create-account`, `/platform/forgot-password` (`/platform` redirects to create-account)
+
+**Workspaces** (overview at `/platform/<role>`, sections at `/platform/<role>/<section>`):
+
+| Role (path) | Sections |
+|---|---|
+| General admin (`admin`) | students, staff, years-classes, academics, attendance, finance, assessments, reports, messages, settings, profile |
+| Year admin (`year-admin`) | students, staff, attendance, academics, assessments, calendar, messages, reports, spaces, profile |
+| Exam board (`exam-board`) | calendar, papers, school-tests, candidates, live, incidents, results, reports, spaces, profile |
+| Class teacher (`class-teacher`) | my-class, attendance, classwork, spaces, assessments, messages, reports, profile |
+| Subject teacher (`subject-teacher`) | subjects, classes, timetable, classwork, assessments, results, messages, spaces, profile |
+| Student (`student`) | timetable, subjects, assignments, assessments, results, resources, spaces, messages, profile, help |
+
+**One page for every test:** `/platform/assessment?id=<id>&mode=questions|marking|take|result` — shown inside the signed-in person's own workspace.
+
+**Developer only:** `/dev`.
+
+---
+
+## 7. Project structure
+
+```
+apps/website/
+  app/
+    page.tsx, how-it-works/, contact/, privacy/, terms/, accessibility/, legal-page.tsx
+    layout.tsx + *.css            (globals, platform, platform-roles, access.css = all new platform UI)
+    dev/                          developer tools page
+    platform/
+      layout.tsx                  adds the DEV navigator when dev tools are on
+      sign-in/, create-account/, forgot-password/
+      admin/ year-admin/ exam-board/ class-teacher/ subject-teacher/ student/
+        page.tsx                  the overview (matches the designs)
+        [section]/page.tsx        every sidebar section (rendered from workspaces.tsx)
+      assessment/                 question builder / test player / marking / result
+      _components/
+        workspaces.tsx            ★ sidebar nav + content of every section page
+        section-page.tsx          renders a section from workspaces.tsx
+        role-dashboard.tsx        shared workspace layout (sidebar, header, panels, empty states)
+        session.tsx               session hook, access gate, user menu, class/subject switch, year selector
+        base.tsx                  shared data hook (useContent), Modal, Empty
+        tools.tsx                 tests list/create, counts, calendars, activity, notifications, spaces, years/classes, subjects, people, settings
+        people-tools.tsx          placing people (class manager, rosters, my classes/subjects, year lists)
+        test-tools.tsx            question builder, test player, marking, results
+        attendance-tools.tsx      register, charts, rates, follow-ups
+        dev-navigator.tsx         floating DEV button
+  lib/
+    demo-store.ts                 ★ TEMPORARY data layer (browser localStorage) — every rule above lives here
+    dev-flag.ts                   when developer tools are on
+archive/platform/                 old standalone app, kept for reference only
+docs/A-SET-PRODUCT-GUIDE.md       this document
+```
+
+**Pattern:** pages are server components; anything that reads data is a client component that reads `lib/demo-store.ts`. When the backend arrives, `demo-store.ts` is replaced by API calls with the **same function names**, so pages barely change.
+
+---
+
+## 8. Data model (backend blueprint)
+
+Mirrors `lib/demo-store.ts`. Every record belongs to an `institutionId` (multi-tenant).
+
+| Entity | Fields | Notes |
+|---|---|---|
+| **Institution** | id, name, code, teacherCode, studentCode, teacherCodeActive, studentCodeActive, createdAt | Later: licence key / plan |
+| **User** | id, institutionId, name, email, passwordHash, roles[], yearGroups[] (year admins), createdBy, createdAt | Roles: admin, year-admin, exam-board, class-teacher, subject-teacher, student. A teacher can hold both teacher roles |
+| **Session** | userId, activeRole | Active role = which workspace is open |
+| **YearGroup** | id, institutionId, name, classes[] | Backend: normalise to `Class { id, yearGroupId, name }` |
+| **Subject** | id, institutionId, name | |
+| **Assignment** (placing people) | id, institutionId, kind (student / class-teacher / subject-teacher), userId, yearGroup, className, subject? | Unique: one student placement per student; one class teacher per class and one class per class teacher |
+| **Assessment** | id, institutionId, kind (mock / school-test / exam), title, subject, yearGroup, className?, date, durationMins, graded, status (published / filed / in-review / approved), createdBy, createdByName, creatorRole, approvedByName, questions[], resultsPublished, publishedAt, publishedByName, createdAt | Backend: questions in their own table |
+| **Question** | id, type (mcq / true-false / short), prompt, options[], answer, marks | `answer`: option index, true/false, or model answer text. **Never send answers to students before they submit** |
+| **Attempt** | id, assessmentId, studentId, studentName, startedAt, submittedAt, answers{questionId: value}, scores{questionId: marks} | Unique per student per assessment |
+| **AttendanceRecord** | id, institutionId, date, yearGroup, className, marks{studentId: present/late/absent}, takenBy, takenByName | Unique per class per date |
+| **SpaceMessage** | id, institutionId, space, userId, userName, text, createdAt | Spaces: class-space, staff-room, year-team, exam-team, teachers, student-space |
+
+---
+
+## 9. Backend plan
+
+To be built after all front-end stages are complete and tested.
+
+- **Database:** PostgreSQL (e.g. Supabase or Neon) with the tables above. Row-level rule: every query is filtered by the signed-in user's `institutionId`.
+- **Auth:** email + password (hashed), institution code at sign-in, role checks on every request, password reset by email, temporary passwords for staff created by the admin (force change on first sign-in).
+- **Server-side enforcement of every rule in §2 and §4** (who can create, approve, mark, publish, see). The front end currently enforces them in `demo-store.ts`; the backend must re-check all of them.
+- **Tests:** serve questions **without answers** to students; mark on the server; time limits enforced on the server (`startedAt + duration`).
+- **Real-time** (later): live exam monitoring, incidents, notifications, spaces.
+- **Email:** contact/demo forms, password reset, result notifications.
+- **Licensing:** institution plan + licence key unlocking large-institution features.
+- **Route protection:** move the access gate from the browser to Next.js middleware once real sessions exist.
+
+---
+
+## 10. Developer tools and testing
+
+- **Local:** `pnpm install` then `pnpm dev` in the project root → http://localhost:3000/dev. (Windows PowerShell may need `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.)
+- `/dev`: links to every page, **Load demo institution** (A-set Demo Academy: one account per role, password `demo1234`, institution code `AS-DEMO1`, teacher code `TCH-DEMO01`, student code `STU-DEMO01`, Year 10 with 10A/10B, Year 11, three subjects, six placed students, a ready-to-take "Algebra basics" school test, and recent 10A attendance) and **Open as** any role.
+- Floating **DEV** button on platform pages; workspaces open without signing in (yellow banner).
+- **On a deployed site** these are off. An optional switch exists (environment variable `NEXT_PUBLIC_ASET_DEV_TOOLS=true`, then redeploy) but it is **not used**: by decision, all checking and testing is done locally and the live Vercel site behaves like production (sign-in required).
+- All data is in the browser (localStorage key `aset-demo-db-v1`). Each browser has its own data. "Clear all sample data" on `/dev` resets it.
+- Build: `pnpm build` (type-check then Next build). Vercel builds from `main`.
+
+---
+
+## 11. Feature status and roadmap
+
+**Built (front end, sample data):** website pages; role-based sign-up/sign-in with access codes; staff account creation; year access grants; class/subject teacher switch; all six workspaces and every sidebar page; mocks, school tests, exams and exam approval; years, classes, subjects; spaces (group chat); notifications; profile & password; admin password reset; forgot password guidance; **placing people; question builder; test player with timer; auto + manual marking; publishing results; student results; attendance register, charts and rates.**
+
+**Front-end build plan (three stages, each pushed and tested):**
+- **Stage 1 — done (9 Dec 2026):** taking a test · marking and results · attendance · placing people
+- **Stage 2 — next:** timetables · classwork & assignments · finance · live exam monitoring & incidents
+- **Stage 3:** reports · direct messages · resources · licence keys & feature tiers
+- **Then:** backend (§9).
+
+**Still shown as empty / not working until later:** search bars, contact/demo form sending, legal page text, "This week" dropdowns on charts, Exam board "Open monitoring".
+
+---
+
+## 12. Change log: decisions, bugs and fixes
+
+Newest first.
+
+### 9 Dec 2026 — Decisions confirmed after Stage 1
+- **Confirmed:** school test results are published by the subject teacher who set them; exam results by the exam board; a student's own mock shows its result immediately; late counts as attending.
+- **Changed:** grade A now starts at **75%** (was 70%). B ≥ 60, C ≥ 50, D ≥ 45, E ≥ 40, F < 40 unchanged.
+- **Decision:** testing is done locally only; the dev-tools switch for the live site will not be turned on.
+- **Searched for the earlier documentation file** in `Academic-Set/builds` and `Academic-Set/backup builds`: none exists (only older README files, summarised under "Before 8 Dec 2026"). This guide is the documentation from now on.
+
+### 9 Dec 2026 — Stage 1 features
+- **Added** placing people, question builder, test player, marking & results, attendance (see §5).
+- **Added** `NEXT_PUBLIC_ASET_DEV_TOOLS` so developer tools can be switched on for a deployed site. *Why:* on Vercel the workspaces correctly require sign-in, which made testing there hard.
+- **Decision (confirmed later the same day):** who publishes results, immediate results for a student's own mock, late counts as attending. Grade scale initially A ≥ 70 (changed to 75).
+- **Bug fixed:** the "Register saved" message disappeared instantly because reloading the saved register also cleared the message.
+- **Fixed:** attendance chart axis showed odd values (93%, 85%…); now uses round steps.
+- **Note:** the earlier documentation file couldn't be located at first; this guide was rebuilt from the code and conversation history.
+
+### 9 Dec 2026 — Navigation and UI completion
+- **Added** a page for every sidebar item (config-driven `workspaces.tsx` + `[section]` routes), working mocks/school tests/exams, years/classes/subjects, spaces, notifications, profile, admin password reset, forgot password, Privacy/Terms/Accessibility.
+- **Bug fixed:** pop-up forms were trapped inside their panel (panels use `backdrop-filter`, which traps fixed-position children), so the exam board's form submit button was covered. Pop-ups now render at the top of the page (React portal).
+- **Fixed:** 30 dead sidebar links, dead "Forgot password", footer Privacy/Accessibility links, inert notification bell and class space send button.
+
+### 9 Dec 2026 — Designs for admin, year admin, exam board
+- **Rebuilt** the three pages to follow the supplied designs (all sections present, empty until data exists).
+- **Rule:** mocks — anyone; school tests — subject teachers (graded/non-graded, self-approved, filed with exam board, year admin and admin); exams — exam board only. Year admin and admin monitor only. *(Design said "awaiting year-head approval"; changed to match the rule.)*
+- **Rule:** one year per year admin; extra years only from the general admin.
+- **Bug fixed:** in development a year admin previewing a teacher page could add a teacher workspace to their own account.
+
+### 8 Dec 2026 — Role-based access
+- **Added** sign-up/sign-in role pickers, access codes, staff accounts, admin/year admin/exam board pages, class ↔ subject teacher switch, developer tools.
+- **Decision:** anyone can sign up as an admin for now; licence keys for large institutions later.
+- **Bug fixed:** the access gate re-saved the session in an endless loop.
+- **Cleanup:** old `apps/platform` app archived to `archive/platform`; `*.tsbuildinfo` added to `.gitignore`.
+
+### Before 8 Dec 2026 (previous agent)
+Reconstructed from the older copies in `Academic-Set/backup builds/build 1` and `Academic-Set/builds`:
+- **Build 1** (`backup builds/build 1`): pnpm monorepo with only the public website in `apps/website` — homepage, How A-set Works, Contact & Help, with generated learning photos in `public/images`. The platform was planned as a separate app.
+- **Builds** (`builds`): the platform entry screens moved into the same Next.js app and Vercel project (Root Directory `apps/website`): `/platform` (account creation), `/platform/sign-in`, `/platform/create-account` (invitation-based), `/platform/student` (dashboard preview), plus class/subject teacher dashboard shells. Sign-in opened the student dashboard without checking credentials. A separate `apps/platform` app also existed and was later archived.
+- **build2** (current): continued from "builds"; the work from 8 Dec onwards is logged above.

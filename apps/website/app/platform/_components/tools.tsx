@@ -2,22 +2,21 @@
 // Working front-end features. They read and write the temporary sample store (lib/demo-store.ts)
 // and will be pointed at the real backend later without changing how the pages look.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { Bell, CalendarDays, Check, ClipboardList, FileText, KeyRound, Plus, Send, Trash2, X } from "lucide-react";
+import { Bell, CalendarDays, Check, ClipboardList, FileText, KeyRound, Pencil, Plus, Send, Trash2, X } from "lucide-react";
 import {
-  addClass, addSubject, addYear, approveExam, canCreate, changePassword, createAssessment, deleteAssessment, institutionContent, institutionUsers,
+  addClass, addSubject, addYear, approveExam, canCreate, changePassword, createAssessment, deleteAssessment, institutionUsers,
   postMessage, removeClass, removeSubject, removeUser, removeYear, renameInstitution, resetPassword, ROLE_LABEL, updateProfile,
-  type Assessment, type AssessmentKind, type Role, type User,
+  isForStudent, totalMarks,
+  type Assessment, type AssessmentKind, type Assignment, type Role, type User,
 } from "@/lib/demo-store";
+import { assessmentHref } from "./test-tools";
 import { useSelectedYear, useSession } from "./session";
+import { Empty, Modal, useContent } from "./base";
+import { ClassManagerButton, ClassSummary, StudentClassSelect } from "./people-tools";
+export { Modal, useContent } from "./base";
 
 // ---------- shared helpers ----------
 
-export function useContent() {
-  const session = useSession();
-  const content = session.institution ? institutionContent(session.institution.id) : { assessments: [], years: [], subjects: [], messages: [] };
-  return { ...session, ...content };
-}
 
 const KIND_LABEL: Record<AssessmentKind, string> = { mock: "Mock test", "school-test": "School test", exam: "Exam" };
 const STATUS_LABEL: Record<Assessment["status"], string> = { published: "Published", filed: "Filed", "in-review": "Awaiting review", approved: "Confirmed" };
@@ -26,24 +25,7 @@ const fmtDate = (d: string) => { const x = new Date(d + "T00:00:00"); return isN
 const today = () => new Date().toISOString().slice(0, 10);
 const isTeacher = (u: User) => u.roles.some((r) => r === "class-teacher" || r === "subject-teacher");
 
-function Empty({ children }: { children: ReactNode }) {
-  return <div className="platform-empty"><span>{children}</span></div>;
-}
 
-export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  // Rendered on <body>: panels use backdrop-filter, which would otherwise trap a fixed overlay inside the panel.
-  return createPortal(<div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-    <div className="modal-card" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="modal-head"><h2>{title}</h2><button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><X /></button></div>
-      {children}
-    </div>
-  </div>, document.body);
-}
 
 // ---------- create tests, mocks and exams ----------
 
@@ -61,6 +43,7 @@ function AssessmentForm({ kind, onDone }: { kind: AssessmentKind; onDone: () => 
     const r = createAssessment({ kind, title: String(d.get("title")), subject: String(d.get("subject")), yearGroup: String(d.get("year")), className: String(d.get("class") ?? ""), date: String(d.get("date")), durationMins: Number(d.get("duration")), graded });
     if (!r.ok) return setError(r.error);
     onDone();
+    window.location.href = assessmentHref(r.value.id, "questions");
   }
 
   return <form className="admin-form modal-form" onSubmit={submit}>
@@ -88,7 +71,7 @@ function AssessmentForm({ kind, onDone }: { kind: AssessmentKind; onDone: () => 
       {kind === "exam" && "New exams go to the exam board approval queue. Once approved they appear on the exam calendar."}
     </p>
     {!user && <p className="auth-status">Sign in (or use “Open as” on the /dev page) to save.</p>}
-    <button type="submit" className="role-primary-action">{kind === "exam" ? "Submit exam for review" : kind === "school-test" ? "Create and file school test" : "Create mock test"}</button>
+    <button type="submit" className="role-primary-action">{kind === "exam" ? "Create exam and add questions" : kind === "school-test" ? "Create school test and add questions" : "Create mock and add questions"}</button>
     {error && <p className="auth-status">{error}</p>}
   </form>;
 }
@@ -109,9 +92,10 @@ export function CreateAssessmentButton({ kind, label, variant = "primary" }: { k
 
 export type AssessmentView = "mine" | "school-tests" | "exam-queue" | "exam-calendar" | "year" | "all" | "student" | "class" | "results";
 
-function pick(view: AssessmentView, list: Assessment[], userId: string | undefined, year: string | null) {
-  const visible = (a: Assessment) => a.kind !== "mock" || a.createdBy === userId;
+function pick(view: AssessmentView, list: Assessment[], userId: string | undefined, year: string | null, assignments: Assignment[] = []) {
   const live = (a: Assessment) => a.kind === "school-test" || (a.kind === "exam" && a.status === "approved");
+  const myClass = assignments.find((x) => x.kind === "class-teacher" && x.userId === userId);
+  const forMyClass = (a: Assessment) => !!myClass && same(a.yearGroup, myClass.yearGroup) && (!a.className || same(a.className, myClass.className));
   switch (view) {
     case "mine": return list.filter((a) => a.createdBy === userId);
     case "school-tests": return list.filter((a) => a.kind === "school-test");
@@ -119,26 +103,26 @@ function pick(view: AssessmentView, list: Assessment[], userId: string | undefin
     case "exam-calendar": return list.filter((a) => a.kind === "exam" && a.status === "approved");
     case "year": return list.filter((a) => a.kind !== "mock" && same(a.yearGroup, year ?? ""));
     case "all": return list.filter((a) => a.kind !== "mock");
-    case "student": return list.filter((a) => (live(a)) || (a.kind === "mock" && a.createdBy === userId));
-    case "class": return list.filter((a) => visible(a) && (a.kind === "mock" ? true : live(a)));
+    case "student": return list.filter((a) => !!userId && isForStudent(a, userId, assignments));
+    case "class": return list.filter((a) => (a.kind === "mock" && a.createdBy === userId) || (live(a) && forMyClass(a)));
     case "results": return list.filter((a) => a.kind !== "mock" && a.graded && (a.kind === "school-test" || a.status === "approved"));
   }
 }
 
 export function useAssessments(view: AssessmentView) {
-  const { assessments, user } = useContent();
+  const { assessments, user, assignments } = useContent();
   const { year } = useSelectedYear();
-  return pick(view, assessments, user?.id, year).sort((a, b) => a.date.localeCompare(b.date));
+  return pick(view, assessments, user?.id, year, assignments).sort((a, b) => a.date.localeCompare(b.date));
 }
 
 const COLUMNS: Record<AssessmentView, string[]> = {
-  mine: ["Title", "Type", "Subject", "Year / class", "Date", "Status", ""],
+  mine: ["Title", "Type", "Subject", "Year / class", "Date", "Questions", "Status", ""],
   "school-tests": ["Test", "Subject", "Year / class", "Graded", "Teacher", "Date"],
-  "exam-queue": ["Exam paper", "Subject", "Year group", "Submitted by", "Date", "Status", ""],
-  "exam-calendar": ["Exam", "Subject", "Date", "Year group(s)", "Schedule status"],
+  "exam-queue": ["Exam paper", "Subject", "Year group", "Submitted by", "Date", "Questions", "Status", ""],
+  "exam-calendar": ["Exam", "Subject", "Date", "Year group(s)", "Schedule status", ""],
   year: ["Title", "Type", "Subject", "Class", "Set by", "Date", "Status"],
   all: ["Title", "Type", "Subject", "Year / class", "Set by", "Date", "Status"],
-  student: ["Title", "Type", "Subject", "Date", "Duration"],
+  student: ["Title", "Type", "Subject", "Date", "Duration", ""],
   class: ["Title", "Type", "Subject", "Year / class", "Date"],
   results: ["Assessment", "Type", "Subject", "Year / class", "Date", "Results"],
 };
@@ -146,6 +130,16 @@ const COLUMNS: Record<AssessmentView, string[]> = {
 export function AssessmentTable({ view, empty }: { view: AssessmentView; empty: string }) {
   const rows = useAssessments(view);
   const { role } = useSession();
+  const { attempts, user } = useContent();
+  const qs = (a: Assessment) => a.questions.length ? `${a.questions.length} (${totalMarks(a)} marks)` : <span className="status-pill in-review">None yet</span>;
+  const manage = (a: Assessment) => <span className="row-actions"><a className="dev-secondary" href={assessmentHref(a.id, "questions")}><Pencil /> Questions</a><a className="dev-secondary" href={assessmentHref(a.id, "marking")}>Marking</a></span>;
+  const studentAction = (a: Assessment) => {
+    const t = attempts.find((x) => x.assessmentId === a.id && x.studentId === user?.id);
+    if (t?.submittedAt) return <a className="dev-secondary" href={assessmentHref(a.id, "result")}>{a.resultsPublished ? "View result" : "Submitted"}</a>;
+    if (t) return <a className="role-primary-action as-button" href={assessmentHref(a.id, "take")}>Continue</a>;
+    if (a.date > today() || !a.questions.length) return <span className="status-pill">{a.date > today() ? "Opens " + fmtDate(a.date) : "Not ready"}</span>;
+    return <a className="role-primary-action as-button" href={assessmentHref(a.id, "take")}>Start</a>;
+  };
   if (!rows.length) return <div className="role-table-wrap"><table className="role-table"><thead><tr>{COLUMNS[view].map((c, i) => <th key={i}>{c}</th>)}</tr></thead><tbody><tr><td colSpan={COLUMNS[view].length} className="empty-cell"><Empty>{empty}</Empty></td></tr></tbody></table></div>;
   const where = (a: Assessment) => [a.yearGroup, a.className].filter(Boolean).join(" · ");
   const status = (a: Assessment) => <span className={`status-pill ${a.status}`}>{STATUS_LABEL[a.status]}</span>;
@@ -154,13 +148,13 @@ export function AssessmentTable({ view, empty }: { view: AssessmentView; empty: 
     <thead><tr>{COLUMNS[view].map((c, i) => <th key={i}>{c}</th>)}</tr></thead>
     <tbody>{rows.map((a) => <tr key={a.id}>{(() => {
       switch (view) {
-        case "mine": return <><td><b>{a.title}</b></td><td>{type(a)}</td><td>{a.subject}</td><td>{where(a)}</td><td>{fmtDate(a.date)}</td><td>{status(a)}</td><td><button type="button" className="icon-btn" aria-label={`Delete ${a.title}`} onClick={() => deleteAssessment(a.id)}><Trash2 /></button></td></>;
+        case "mine": return <><td><b>{a.title}</b></td><td>{type(a)}</td><td>{a.subject}</td><td>{where(a)}</td><td>{fmtDate(a.date)}</td><td>{qs(a)}</td><td>{status(a)}</td><td><span className="row-actions">{role === "student" ? studentAction(a) : manage(a)}{role === "student" && <a className="dev-secondary" href={assessmentHref(a.id, "questions")}><Pencil /> Questions</a>}<button type="button" className="icon-btn" aria-label={`Delete ${a.title}`} onClick={() => deleteAssessment(a.id)}><Trash2 /></button></span></td></>;
         case "school-tests": return <><td><b>{a.title}</b></td><td>{a.subject}</td><td>{where(a)}</td><td>{a.graded ? "Graded" : "Non-graded"}</td><td>{a.createdByName}</td><td>{fmtDate(a.date)}</td></>;
-        case "exam-queue": return <><td><b>{a.title}</b></td><td>{a.subject}</td><td>{a.yearGroup}</td><td>{a.createdByName}</td><td>{fmtDate(a.date)}</td><td>{status(a)}</td><td>{role === "exam-board" && <button type="button" className="approve-btn" onClick={() => approveExam(a.id)}><Check /> Approve</button>}</td></>;
-        case "exam-calendar": return <><td><b>{a.title}</b></td><td>{a.subject}</td><td>{fmtDate(a.date)}</td><td>{a.yearGroup}</td><td>{status(a)}</td></>;
+        case "exam-queue": return <><td><b>{a.title}</b></td><td>{a.subject}</td><td>{a.yearGroup}</td><td>{a.createdByName}</td><td>{fmtDate(a.date)}</td><td>{qs(a)}</td><td>{status(a)}</td><td>{role === "exam-board" && <span className="row-actions"><a className="dev-secondary" href={assessmentHref(a.id, "questions")}><Pencil /> Questions</a><button type="button" className="approve-btn" onClick={() => approveExam(a.id)}><Check /> Approve</button></span>}</td></>;
+        case "exam-calendar": return <><td><b>{a.title}</b></td><td>{a.subject}</td><td>{fmtDate(a.date)}</td><td>{a.yearGroup}</td><td>{status(a)}</td><td>{role === "exam-board" && manage(a)}</td></>;
         case "year": return <><td><b>{a.title}</b></td><td>{type(a)}</td><td>{a.subject}</td><td>{a.className ?? "All"}</td><td>{a.createdByName}</td><td>{fmtDate(a.date)}</td><td>{status(a)}</td></>;
         case "all": return <><td><b>{a.title}</b></td><td>{type(a)}</td><td>{a.subject}</td><td>{where(a)}</td><td>{a.createdByName}</td><td>{fmtDate(a.date)}</td><td>{status(a)}</td></>;
-        case "student": return <><td><b>{a.title}</b></td><td>{type(a)}</td><td>{a.subject}</td><td>{fmtDate(a.date)}</td><td>{a.durationMins} min</td></>;
+        case "student": return <><td><b>{a.title}</b></td><td>{type(a)}</td><td>{a.subject}</td><td>{fmtDate(a.date)}</td><td>{a.durationMins} min</td><td><span className="row-actions">{studentAction(a)}{a.createdBy === user?.id && <a className="dev-secondary" href={assessmentHref(a.id, "questions")}><Pencil /> Questions</a>}</span></td></>;
         case "class": return <><td><b>{a.title}</b></td><td>{type(a)}</td><td>{a.subject}</td><td>{where(a)}</td><td>{fmtDate(a.date)}</td></>;
         case "results": return <><td><b>{a.title}</b></td><td>{type(a)}</td><td>{a.subject}</td><td>{where(a)}</td><td>{fmtDate(a.date)}</td><td><span className="status-pill">Not marked yet</span></td></>;
       }
@@ -171,7 +165,7 @@ export function AssessmentTable({ view, empty }: { view: AssessmentView; empty: 
 /** Live numbers for stat cards. */
 export type CountKey = AssessmentView | "years" | "classes" | "subjects" | "students" | "teachers" | "staff";
 export function Count({ of }: { of: CountKey }) {
-  const { assessments, years, subjects, user, institution } = useContent();
+  const { assessments, years, subjects, user, institution, assignments } = useContent();
   const { year } = useSelectedYear();
   if (!institution) return <>—</>;
   const people = institutionUsers(institution.id);
@@ -183,7 +177,7 @@ export function Count({ of }: { of: CountKey }) {
       case "students": return people.filter((u) => u.roles.includes("student")).length;
       case "teachers": return people.filter(isTeacher).length;
       case "staff": return people.filter((u) => !u.roles.includes("student")).length;
-      default: return pick(of, assessments, user?.id, year).length;
+      default: return pick(of, assessments, user?.id, year, assignments).length;
     }
   })();
   return <>{n}</>;
@@ -282,10 +276,13 @@ function YearCard({ id, name, classes, editable }: { id: string; name: string; c
   const [value, setValue] = useState("");
   return <div className="year-card">
     <div className="year-card-head"><b>{name}</b><small>{classes.length} {classes.length === 1 ? "class" : "classes"}</small>{editable && <button type="button" className="icon-btn" aria-label={`Delete ${name}`} onClick={() => removeYear(id)}><Trash2 /></button>}</div>
-    <div className="year-chips">
-      {classes.map((c) => <span key={c} className="year-chip">{c}{editable && <button type="button" aria-label={`Remove ${c}`} onClick={() => removeClass(id, c)}><X /></button>}</span>)}
-      {!classes.length && <small className="muted">No classes yet</small>}
-    </div>
+    <ul className="class-rows">
+      {classes.map((c) => <li key={c}>
+        <span><b>{c}</b><ClassSummary year={name} cls={c} /></span>
+        {editable && <><ClassManagerButton year={name} cls={c} /><button type="button" className="icon-btn" aria-label={`Remove ${c}`} onClick={() => removeClass(id, c)}><X /></button></>}
+      </li>)}
+      {!classes.length && <li><small className="muted">No classes yet</small></li>}
+    </ul>
     {editable && <form onSubmit={(e) => { e.preventDefault(); addClass(id, value); setValue(""); }} className="inline-form small">
       <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="Add class, e.g. 10A" aria-label={`Add class to ${name}`} />
       <button type="submit" className="dev-secondary"><Plus /> Add</button>
@@ -322,9 +319,10 @@ export function PeopleList({ filter, empty, manage = false }: { filter: "student
   if (!people.length) return <Empty>{empty}</Empty>;
   return <>
     <div className="role-table-wrap"><table className="role-table">
-      <thead><tr><th>Name</th><th>Role</th><th>Email</th><th>Joined</th>{canManage && <th></th>}</tr></thead>
+      <thead><tr><th>Name</th><th>Role</th><th>Email</th>{filter === "students" && <th>Class</th>}<th>Joined</th>{canManage && <th></th>}</tr></thead>
       <tbody>{people.map((u) => <tr key={u.id}>
         <td><b>{u.name}</b></td><td>{u.roles.map((r) => ROLE_LABEL[r]).join(" + ")}{u.yearGroups?.length ? ` · ${u.yearGroups.join(", ")}` : ""}</td><td>{u.email}</td>
+        {filter === "students" && <td>{canManage ? <StudentClassSelect userId={u.id} /> : <PlacementText userId={u.id} />}</td>}
         <td>{new Date(u.createdAt).toLocaleDateString()}</td>
         {canManage && <td className="row-actions">{u.id !== user!.id && <>
           <button type="button" className="icon-btn" title="Reset password" aria-label={`Reset password for ${u.name}`} onClick={() => { const p = resetPassword(u.id); if (p) setReset({ name: u.name, password: p }); }}><KeyRound /></button>
@@ -334,6 +332,12 @@ export function PeopleList({ filter, empty, manage = false }: { filter: "student
     </table></div>
     {reset && <div className="credential-box" role="status"><b>New temporary password for {reset.name}:</b><code>{reset.password}</code><small>Share it with them. It is only shown once.</small><button type="button" className="dev-secondary" onClick={() => setReset(null)}>Done</button></div>}
   </>;
+}
+
+function PlacementText({ userId }: { userId: string }) {
+  const { assignments } = useContent();
+  const p = assignments.find((a) => a.kind === "student" && a.userId === userId);
+  return <>{p ? `${p.yearGroup} · ${p.className}` : "—"}</>;
 }
 
 // ---------- settings & profile ----------

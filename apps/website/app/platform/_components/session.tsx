@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeftRight, ChevronRight, LogOut, Plus, UserRound, UsersRound as UsersRoundIcon } from "lucide-react";
 import { addTeachingRole, getState, ROLE_HOME, ROLE_LABEL, signOut, subscribe, switchRole, type Role } from "@/lib/demo-store";
 
-const IS_DEV = process.env.NODE_ENV === "development";
+import { DEV_TOOLS as IS_DEV } from "@/lib/dev-flag";
 
 export function useSession() {
   const [state, setState] = useState<ReturnType<typeof getState> | null>(null);

@@ -51,8 +51,42 @@ export type Assessment = {
   createdByName: string;
   creatorRole: Role;
   approvedByName?: string;
+  questions: Question[];
+  /** Students only see marks for school tests and exams after results are published. */
+  resultsPublished?: boolean;
+  publishedAt?: string;
+  publishedByName?: string;
   createdAt: string;
 };
+export type QuestionType = "mcq" | "true-false" | "short";
+export type Question = {
+  id: string;
+  type: QuestionType;
+  prompt: string;
+  /** mcq: the choices */
+  options?: string[];
+  /** mcq: index of the correct option · true-false: true/false · short: a model answer for the marker */
+  answer?: number | boolean | string;
+  marks: number;
+};
+export type AnswerValue = number | boolean | string;
+export type Attempt = {
+  id: string;
+  institutionId: string;
+  assessmentId: string;
+  studentId: string;
+  studentName: string;
+  startedAt: string;
+  submittedAt?: string;
+  answers: Record<string, AnswerValue>;
+  /** marks per question: set automatically for mcq/true-false, by a marker for short answers */
+  scores: Record<string, number>;
+};
+export type AssignmentKind = "student" | "class-teacher" | "subject-teacher";
+/** Placing people: a student in a class, a class teacher of a class, or a subject teacher for a subject in a class. */
+export type Assignment = { id: string; institutionId: string; kind: AssignmentKind; userId: string; yearGroup: string; className: string; subject?: string };
+export type AttendanceMark = "present" | "absent" | "late";
+export type AttendanceRecord = { id: string; institutionId: string; date: string; yearGroup: string; className: string; marks: Record<string, AttendanceMark>; takenBy: string; takenByName: string };
 export type YearGroup = { id: string; institutionId: string; name: string; classes: string[] };
 export type Subject = { id: string; institutionId: string; name: string };
 export type SpaceMessage = { id: string; institutionId: string; space: string; userId: string; userName: string; text: string; createdAt: string };
@@ -65,6 +99,9 @@ type Db = {
   years: YearGroup[];
   subjects: Subject[];
   messages: SpaceMessage[];
+  assignments: Assignment[];
+  attempts: Attempt[];
+  attendance: AttendanceRecord[];
 };
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -87,7 +124,7 @@ export const ROLE_HOME: Record<Role, string> = {
 
 const KEY = "aset-demo-db-v1";
 const EVENT = "aset-demo-db-change";
-const empty = (): Db => ({ institutions: [], users: [], session: null, assessments: [], years: [], subjects: [], messages: [] });
+const empty = (): Db => ({ institutions: [], users: [], session: null, assessments: [], years: [], subjects: [], messages: [], assignments: [], attempts: [], attendance: [] });
 
 function read(): Db {
   if (typeof window === "undefined") return empty();
@@ -100,6 +137,7 @@ function read(): Db {
       if (u.yearGroup && !u.yearGroups) u.yearGroups = [u.yearGroup];
       delete u.yearGroup;
     }
+    for (const a of db.assessments) a.questions = a.questions ?? [];
     return db;
   } catch {
     return empty();
@@ -314,6 +352,7 @@ export function removeUser(userId: string) {
   const admin = currentAdmin(db);
   if (!admin || userId === admin.id) return;
   db.users = db.users.filter((u) => !(u.id === userId && u.institutionId === admin.institutionId));
+  db.assignments = db.assignments.filter((a) => a.userId !== userId);
   write(db);
 }
 
@@ -327,7 +366,7 @@ function sessionUser(db: Db) {
 export function institutionContent(institutionId: string) {
   const db = read();
   const mine = <T extends { institutionId: string }>(list: T[]) => list.filter((x) => x.institutionId === institutionId);
-  return { assessments: mine(db.assessments), years: mine(db.years), subjects: mine(db.subjects), messages: mine(db.messages) };
+  return { assessments: mine(db.assessments), years: mine(db.years), subjects: mine(db.subjects), messages: mine(db.messages), assignments: mine(db.assignments), attempts: mine(db.attempts), attendance: mine(db.attendance) };
 }
 
 /** Who may create what: anyone → mock; subject teacher → school test; exam board → exam. */
@@ -346,7 +385,9 @@ export function createAssessment(input: { kind: AssessmentKind; title: string; s
   const a: Assessment = {
     id: id(), institutionId: me.user.institutionId, kind: input.kind,
     title: input.title.trim(), subject: input.subject.trim(), yearGroup: input.yearGroup.trim(), className: input.className?.trim() || undefined,
-    date: input.date, durationMins: input.durationMins,
+    date: input.date, durationMins: input.durationMins, questions: [],
+    // A student's own practice mock shows its result as soon as it's submitted.
+    resultsPublished: input.kind === "mock" && me.role === "student" ? true : undefined,
     graded: input.kind === "school-test" ? !!input.graded : input.kind === "exam" ? true : false,
     status: input.kind === "mock" ? "published" : input.kind === "school-test" ? "filed" : "in-review",
     createdBy: me.user.id, createdByName: me.user.name, creatorRole: me.role, createdAt: new Date().toISOString(),
@@ -370,7 +411,9 @@ export function deleteAssessment(assessmentId: string) {
   const db = read();
   const me = sessionUser(db);
   if (!me) return;
-  db.assessments = db.assessments.filter((a) => !(a.id === assessmentId && (a.createdBy === me.user.id || (me.role === "exam-board" && a.kind === "exam" && a.institutionId === me.user.institutionId))));
+  const before = db.assessments.length;
+  db.assessments = db.assessments.filter((a) => !(a.id === assessmentId && canEditAssessment(me.user, me.role, a)));
+  if (db.assessments.length !== before) db.attempts = db.attempts.filter((t) => t.assessmentId !== assessmentId);
   write(db);
 }
 
@@ -475,6 +518,173 @@ export function changePassword(current: string, next: string): Result<true> {
   return { ok: true, value: true };
 }
 
+// ---------- Placing people ----------
+
+export function placeStudent(userId: string, yearGroup: string, className: string) {
+  const db = read();
+  const inst = adminInstitution(db);
+  const user = inst && db.users.find((u) => u.id === userId && u.institutionId === inst.id && u.roles.includes("student"));
+  if (!user) return;
+  db.assignments = db.assignments.filter((a) => !(a.kind === "student" && a.userId === userId));
+  if (yearGroup && className) db.assignments.push({ id: id(), institutionId: inst!.id, kind: "student", userId, yearGroup, className });
+  write(db);
+}
+
+/** One class teacher per class, and one class per class teacher. Pass an empty userId to clear. */
+export function setClassTeacher(yearGroup: string, className: string, userId: string) {
+  const db = read();
+  const inst = adminInstitution(db);
+  if (!inst) return;
+  db.assignments = db.assignments.filter((a) => !(a.kind === "class-teacher" && a.institutionId === inst.id && ((same(a.yearGroup, yearGroup) && same(a.className, className)) || a.userId === userId)));
+  const user = userId && db.users.find((u) => u.id === userId && u.institutionId === inst.id && u.roles.includes("class-teacher"));
+  if (user) db.assignments.push({ id: id(), institutionId: inst.id, kind: "class-teacher", userId, yearGroup, className });
+  write(db);
+}
+
+export function addTeaching(userId: string, subject: string, yearGroup: string, className: string) {
+  const db = read();
+  const inst = adminInstitution(db);
+  const user = inst && db.users.find((u) => u.id === userId && u.institutionId === inst.id && u.roles.includes("subject-teacher"));
+  if (!user || !subject.trim()) return;
+  if (db.assignments.some((a) => a.kind === "subject-teacher" && a.userId === userId && same(a.subject, subject) && same(a.yearGroup, yearGroup) && same(a.className, className))) return;
+  db.assignments.push({ id: id(), institutionId: inst!.id, kind: "subject-teacher", userId, yearGroup, className, subject: subject.trim() });
+  write(db);
+}
+
+export function removeAssignment(assignmentId: string) {
+  const db = read();
+  const inst = adminInstitution(db);
+  if (!inst) return;
+  db.assignments = db.assignments.filter((a) => !(a.id === assignmentId && a.institutionId === inst.id));
+  write(db);
+}
+
+// ---------- Questions, attempts, marking, results ----------
+
+const same = (a?: string, b?: string) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Who can edit questions, mark and publish: the creator; the exam board for exams. */
+export function canEditAssessment(user: User, role: Role | null, a: Assessment) {
+  if (a.institutionId !== user.institutionId) return false;
+  if (a.kind === "exam") return role === "exam-board";
+  return a.createdBy === user.id;
+}
+
+/** Which students an assessment is for: its year (and class, if set). A student's own mock is just for them. */
+export function isForStudent(a: Assessment, studentId: string, assignments: Assignment[]) {
+  if (a.kind === "mock" && a.creatorRole === "student") return a.createdBy === studentId;
+  if (a.kind === "exam" && a.status !== "approved") return false;
+  const place = assignments.find((x) => x.kind === "student" && x.userId === studentId);
+  if (!place) return false;
+  return same(place.yearGroup, a.yearGroup) && (!a.className || same(place.className, a.className));
+}
+
+export function totalMarks(a: Assessment) {
+  return a.questions.reduce((t, q) => t + (q.marks || 0), 0);
+}
+
+export function attemptScore(a: Assessment, t: Attempt) {
+  const got = a.questions.reduce((sum, q) => sum + (t.scores[q.id] ?? 0), 0);
+  const unmarked = a.questions.filter((q) => q.type === "short" && t.scores[q.id] === undefined).length;
+  const total = totalMarks(a);
+  return { got, total, percent: total ? Math.round((got / total) * 100) : 0, unmarked };
+}
+
+export function gradeFor(percent: number) {
+  return percent >= 75 ? "A" : percent >= 60 ? "B" : percent >= 50 ? "C" : percent >= 45 ? "D" : percent >= 40 ? "E" : "F";
+}
+
+export function saveQuestions(assessmentId: string, questions: Question[]): Result<true> {
+  const db = read();
+  const me = sessionUser(db);
+  const a = db.assessments.find((x) => x.id === assessmentId);
+  if (!me || !a || !canEditAssessment(me.user, me.role, a)) return { ok: false, error: "You can’t edit this assessment." };
+  if (db.attempts.some((t) => t.assessmentId === a.id && t.submittedAt)) return { ok: false, error: "Students have already submitted this test, so its questions are locked." };
+  a.questions = questions;
+  write(db);
+  return { ok: true, value: true };
+}
+
+export function newQuestionId() { return id(); }
+
+export function startAttempt(assessmentId: string): Result<Attempt> {
+  const db = read();
+  const me = sessionUser(db);
+  const a = db.assessments.find((x) => x.id === assessmentId);
+  if (!me || !a) return { ok: false, error: "Test not found." };
+  if (me.role !== "student" || !isForStudent(a, me.user.id, db.assignments)) return { ok: false, error: "This test isn’t set for you." };
+  if (!a.questions.length) return { ok: false, error: "This test doesn’t have any questions yet." };
+  if (a.date > new Date().toISOString().slice(0, 10)) return { ok: false, error: "This test opens on its scheduled date." };
+  const existing = db.attempts.find((t) => t.assessmentId === a.id && t.studentId === me.user.id);
+  if (existing) return { ok: true, value: existing };
+  const t: Attempt = { id: id(), institutionId: a.institutionId, assessmentId: a.id, studentId: me.user.id, studentName: me.user.name, startedAt: new Date().toISOString(), answers: {}, scores: {} };
+  db.attempts.push(t);
+  write(db);
+  return { ok: true, value: t };
+}
+
+export function saveAnswer(attemptId: string, questionId: string, value: AnswerValue) {
+  const db = read();
+  const me = sessionUser(db);
+  const t = db.attempts.find((x) => x.id === attemptId);
+  if (!me || !t || t.studentId !== me.user.id || t.submittedAt) return;
+  t.answers[questionId] = value;
+  write(db);
+}
+
+export function submitAttempt(attemptId: string) {
+  const db = read();
+  const me = sessionUser(db);
+  const t = db.attempts.find((x) => x.id === attemptId);
+  const a = t && db.assessments.find((x) => x.id === t.assessmentId);
+  if (!me || !t || !a || t.studentId !== me.user.id || t.submittedAt) return;
+  t.submittedAt = new Date().toISOString();
+  // Objective questions are marked automatically.
+  for (const q of a.questions) {
+    if (q.type === "short") continue;
+    t.scores[q.id] = t.answers[q.id] !== undefined && t.answers[q.id] === q.answer ? q.marks : 0;
+  }
+  write(db);
+}
+
+export function markAnswer(attemptId: string, questionId: string, score: number) {
+  const db = read();
+  const me = sessionUser(db);
+  const t = db.attempts.find((x) => x.id === attemptId);
+  const a = t && db.assessments.find((x) => x.id === t.assessmentId);
+  const q = a?.questions.find((x) => x.id === questionId);
+  if (!me || !t || !a || !q || !canEditAssessment(me.user, me.role, a)) return;
+  t.scores[questionId] = Math.max(0, Math.min(q.marks, score));
+  write(db);
+}
+
+export function publishResults(assessmentId: string, publish = true) {
+  const db = read();
+  const me = sessionUser(db);
+  const a = db.assessments.find((x) => x.id === assessmentId);
+  if (!me || !a || !canEditAssessment(me.user, me.role, a)) return;
+  a.resultsPublished = publish;
+  a.publishedAt = publish ? new Date().toISOString() : undefined;
+  a.publishedByName = publish ? me.user.name : undefined;
+  write(db);
+}
+
+// ---------- Attendance ----------
+
+/** The class teacher of a class (or the general admin) records the register for a day. */
+export function saveAttendance(date: string, yearGroup: string, className: string, marks: Record<string, AttendanceMark>): Result<true> {
+  const db = read();
+  const me = sessionUser(db);
+  if (!me) return { ok: false, error: "Sign in first." };
+  const isClassTeacher = db.assignments.some((a) => a.kind === "class-teacher" && a.userId === me.user.id && same(a.yearGroup, yearGroup) && same(a.className, className));
+  if (!isClassTeacher && !me.user.roles.includes("admin")) return { ok: false, error: "Only this class’s teacher can take its register." };
+  const existing = db.attendance.find((r) => r.institutionId === me.user.institutionId && r.date === date && same(r.yearGroup, yearGroup) && same(r.className, className));
+  if (existing) { existing.marks = marks; existing.takenBy = me.user.id; existing.takenByName = me.user.name; }
+  else db.attendance.push({ id: id(), institutionId: me.user.institutionId, date, yearGroup, className, marks, takenBy: me.user.id, takenByName: me.user.name });
+  write(db);
+  return { ok: true, value: true };
+}
+
 // ---------- Developer tools ----------
 
 export const DEMO_PASSWORD = "demo1234";
@@ -497,6 +707,9 @@ export function loadDemoData() {
     db.years = db.years.filter((x) => x.institutionId !== old.id);
     db.subjects = db.subjects.filter((x) => x.institutionId !== old.id);
     db.messages = db.messages.filter((x) => x.institutionId !== old.id);
+    db.assignments = db.assignments.filter((x) => x.institutionId !== old.id);
+    db.attempts = db.attempts.filter((x) => x.institutionId !== old.id);
+    db.attendance = db.attendance.filter((x) => x.institutionId !== old.id);
     db.institutions = db.institutions.filter((i) => i.id !== old.id);
   }
   const institution: Institution = { id: id(), name: "A-set Demo Academy", ...DEMO_INSTITUTION, teacherCodeActive: true, studentCodeActive: true, createdAt: new Date().toISOString() };
@@ -507,6 +720,50 @@ export function loadDemoData() {
   }
   db.years.push({ id: id(), institutionId: institution.id, name: "Year 10", classes: ["10A", "10B"] }, { id: id(), institutionId: institution.id, name: "Year 11", classes: ["11A"] });
   for (const name of ["Mathematics", "English", "Biology"]) db.subjects.push({ id: id(), institutionId: institution.id, name });
+
+  // Extra students (no demo login needed) so registers, rosters and marking have people in them.
+  const extra = [["Amaka Obi", "10A"], ["Bayo Ade", "10A"], ["Chioma Eze", "10A"], ["David Musa", "10B"], ["Efe Okoro", "10B"]];
+  for (const [name, cls] of extra) {
+    const email = name.toLowerCase().replace(" ", ".") + "@demo.aset";
+    db.users = db.users.filter((u) => norm(u.email) !== email);
+    const u: User = { id: id(), institutionId: institution.id, name, email, password: DEMO_PASSWORD, roles: ["student"], createdAt: new Date().toISOString() };
+    db.users.push(u);
+    db.assignments.push({ id: id(), institutionId: institution.id, kind: "student", userId: u.id, yearGroup: "Year 10", className: cls });
+  }
+  const byEmail = (e: string) => db.users.find((u) => u.institutionId === institution.id && u.email === e)!;
+  const tobi = byEmail("student@demo.aset"), chidi = byEmail("class@demo.aset"), sade = byEmail("subject@demo.aset");
+  db.assignments.push(
+    { id: id(), institutionId: institution.id, kind: "student", userId: tobi.id, yearGroup: "Year 10", className: "10A" },
+    { id: id(), institutionId: institution.id, kind: "class-teacher", userId: chidi.id, yearGroup: "Year 10", className: "10A" },
+    { id: id(), institutionId: institution.id, kind: "subject-teacher", userId: chidi.id, yearGroup: "Year 10", className: "10A", subject: "English" },
+    { id: id(), institutionId: institution.id, kind: "subject-teacher", userId: sade.id, yearGroup: "Year 10", className: "10A", subject: "Mathematics" },
+    { id: id(), institutionId: institution.id, kind: "subject-teacher", userId: sade.id, yearGroup: "Year 10", className: "10B", subject: "Mathematics" },
+  );
+
+  // A ready-to-take school test so the test player can be tried straight away.
+  const today = new Date().toISOString().slice(0, 10);
+  const q = (type: QuestionType, prompt: string, marks: number, answer: Question["answer"], options?: string[]): Question => ({ id: id(), type, prompt, marks, answer, options });
+  db.assessments.push({
+    id: id(), institutionId: institution.id, kind: "school-test", title: "Algebra basics", subject: "Mathematics", yearGroup: "Year 10", date: today, durationMins: 20, graded: true,
+    status: "filed", createdBy: sade.id, createdByName: sade.name, creatorRole: "subject-teacher", createdAt: new Date().toISOString(),
+    questions: [
+      q("mcq", "Solve for x: 2x + 6 = 14", 2, 1, ["x = 3", "x = 4", "x = 5", "x = 10"]),
+      q("true-false", "(a + b)² = a² + b²", 1, false),
+      q("mcq", "What is 3² × 2?", 2, 2, ["12", "15", "18", "36"]),
+      q("short", "Explain in one sentence what a variable is.", 3, "A letter or symbol that stands for an unknown or changing number."),
+    ],
+  });
+
+  // Last few school days of attendance for 10A.
+  const ids10A = db.assignments.filter((a) => a.kind === "student" && a.institutionId === institution.id && a.className === "10A").map((a) => a.userId);
+  for (let back = 1, made = 0; made < 4 && back < 10; back++) {
+    const d = new Date(); d.setDate(d.getDate() - back);
+    if (d.getDay() === 0 || d.getDay() === 6) continue;
+    const marks: Record<string, AttendanceMark> = {};
+    ids10A.forEach((uid, i) => { marks[uid] = [[1], [], [1, 2], [3]][made].includes(i) ? "absent" : (i + made) % 4 === 3 ? "late" : "present"; });
+    db.attendance.push({ id: id(), institutionId: institution.id, date: d.toISOString().slice(0, 10), yearGroup: "Year 10", className: "10A", marks, takenBy: chidi.id, takenByName: chidi.name });
+    made++;
+  }
   write(db);
 }
 

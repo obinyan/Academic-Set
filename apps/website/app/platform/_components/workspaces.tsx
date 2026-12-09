@@ -9,6 +9,9 @@ import {
 import type { Role } from "@/lib/demo-store";
 import { AssessmentTable, Count, CreateAssessmentButton, InstitutionSettings, PeopleList, ProfileSettings, SpaceChat, SubjectsTool, UpcomingList, YearRows, YearsClassesTool } from "./tools";
 import { EmptyChart, EmptyState, EmptyTable } from "./role-dashboard";
+import { MyClassRoster, MySubjects, PlacementCountValue, MyTeaching, StudentPlacementLabel, YearClasses, YearStudents, YearTeachers } from "./people-tools";
+import { AttendanceByGroup, AttendanceChart, AttendanceFollowUps, AttendanceValue, Register, StudentAttendance } from "./attendance-tools";
+import { MarkingQueue, MyResults, ResultsSummary, ToMarkCount } from "./test-tools";
 
 export type NavDef = { label: string; icon: LucideIcon; slug?: string; tag?: string };
 export type Block = { title: string; sub?: string; icon: LucideIcon; wide?: boolean; action?: ReactNode; body: ReactNode };
@@ -52,7 +55,7 @@ export const WORKSPACES: Record<Role, Workspace> = {
       "years-classes": {
         title: "Years & classes", subtitle: "Set up the years (or levels) and classes in your institution",
         metrics: [{ icon: Layers3, label: "Years", value: <Count of="years" /> }, { icon: UsersRound, label: "Classes", value: <Count of="classes" /> }],
-        blocks: [{ title: "Years and classes", sub: "Year names are used when you give year admins access", icon: Layers3, wide: true, body: <YearsClassesTool /> }],
+        blocks: [{ title: "Years and classes", sub: "Use “Manage” on a class to place students and assign its class teacher and subject teachers", icon: Layers3, wide: true, body: <YearsClassesTool /> }],
       },
       academics: {
         title: "Academics", subtitle: "Subjects and curriculum",
@@ -64,10 +67,10 @@ export const WORKSPACES: Record<Role, Workspace> = {
       },
       attendance: {
         title: "Attendance", subtitle: "Institution-wide attendance",
-        metrics: [{ icon: CalendarCheck, label: "Attendance this week" }, { icon: AlertTriangle, label: "Absent today" }],
+        metrics: [{ icon: CalendarCheck, label: "Attendance (last 5 school days)", value: <AttendanceValue of="institution-week" /> }],
         blocks: [
-          { title: "Daily attendance", sub: "This week", icon: BarChart3, body: <EmptyChart message="Attendance will appear here." /> },
-          { title: "By year group", icon: Layers3, body: <YearRows empty="No year groups yet." /> },
+          { title: "Daily attendance", sub: "Last 5 school days", icon: BarChart3, body: <AttendanceChart scope="institution" /> },
+          { title: "By year group", icon: Layers3, body: <AttendanceByGroup by="year" /> },
         ],
       },
       finance: {
@@ -81,7 +84,7 @@ export const WORKSPACES: Record<Role, Workspace> = {
       assessments: {
         title: "Assessments", subtitle: "Monitor every school test and exam",
         metrics: [{ icon: ClipboardList, label: "School tests", value: <Count of="school-tests" /> }, { icon: CalendarDays, label: "Confirmed exams", value: <Count of="exam-calendar" /> }, { icon: ClipboardCheck, label: "Exams in review", value: <Count of="exam-queue" /> }],
-        blocks: [{ title: "Tests & exams", icon: ClipboardCheck, wide: true, body: <AssessmentTable view="all" empty="No school tests or exams yet." /> }],
+        blocks: [{ title: "Tests & exams", icon: ClipboardCheck, wide: true, body: <AssessmentTable view="all" empty="No school tests or exams yet." /> }, { title: "Results", sub: "Submissions, averages and whether results are published", icon: BarChart3, wide: true, body: <ResultsSummary scope="all" /> }],
         note: "Subject teachers create school tests (graded or non-graded). The exam board creates and approves exams. Mock tests are private practice and aren’t listed here.",
       },
       reports: { title: "Reports", subtitle: "Institution reports", blocks: reports(["Attendance report", "Results report", "Staff report", "Finance report"]) },
@@ -114,10 +117,10 @@ export const WORKSPACES: Record<Role, Workspace> = {
       { label: "Spaces", icon: Layers3, slug: "spaces" },
     ],
     sections: {
-      students: { title: "Year students", subtitle: "Students in your year", blocks: [{ title: "Students", icon: UsersRound, wide: true, body: <EmptyTable columns={["Name", "Class", "Attendance", "Recent result"]} message="Students will appear here once they’re placed in classes." /> }] },
-      staff: { title: "Staff & assignments", subtitle: "Teachers working with your year", blocks: [{ title: "Teachers", icon: UsersRound, wide: true, body: <PeopleList filter="teachers" empty="No teachers yet." /> }] },
-      attendance: { title: "Attendance", subtitle: "Attendance across your year", blocks: [{ title: "Weekly attendance by class", icon: CalendarDays, wide: true, body: <EmptyChart message="Class attendance will appear here." /> }] },
-      academics: { title: "Academics", subtitle: "Subjects and results", blocks: [{ title: "Subjects", icon: BookOpen, body: <SubjectsTool editable={false} /> }, { title: "Graded results", icon: BarChart3, body: <AssessmentTable view="results" empty="No graded results yet." /> }] },
+      students: { title: "Year students", subtitle: "Students placed in your year", blocks: [{ title: "Students", icon: UsersRound, wide: true, body: <YearStudents /> }] },
+      staff: { title: "Staff & assignments", subtitle: "Classes and teachers in your year", blocks: [{ title: "Classes", icon: Layers3, wide: true, body: <YearClasses /> }, { title: "Teachers", icon: UsersRound, wide: true, body: <YearTeachers /> }] },
+      attendance: { title: "Attendance", subtitle: "Attendance across your year", metrics: [{ icon: CalendarCheck, label: "Year attendance (last 5 school days)", value: <AttendanceValue of="year-week" /> }], blocks: [{ title: "Attendance by class", sub: "Last 5 school days", icon: CalendarDays, body: <AttendanceChart scope="year" /> }, { title: "Class rates", icon: Layers3, body: <AttendanceByGroup by="class" /> }] },
+      academics: { title: "Academics", subtitle: "Subjects and results", blocks: [{ title: "Subjects", icon: BookOpen, body: <SubjectsTool editable={false} /> }, { title: "Results", icon: BarChart3, wide: true, body: <ResultsSummary scope="all" /> }] },
       assessments: {
         title: "Assessments", subtitle: "School tests and exams in your year (view only)",
         metrics: [{ icon: ClipboardCheck, label: "Tests & exams", value: <Count of="year" /> }],
@@ -173,7 +176,7 @@ export const WORKSPACES: Record<Role, Workspace> = {
       results: {
         title: "Marking & results", subtitle: "Marking windows and result release",
         blocks: [
-          { title: "Graded tests & exams", icon: PencilLine, wide: true, body: <AssessmentTable view="results" empty="No graded tests or confirmed exams yet." /> },
+          { title: "Results", sub: "You mark and publish exam results. School test results are published by the teacher who set them.", icon: PencilLine, wide: true, body: <ResultsSummary scope="all" /> },
         ],
         note: "Students only see a graded result after the exam board publishes it.",
       },
@@ -197,14 +200,19 @@ export const WORKSPACES: Record<Role, Workspace> = {
       { label: "Reports", icon: BarChart3, slug: "reports" },
     ],
     sections: {
-      "my-class": { title: "My class", subtitle: "Students in your class", blocks: [{ title: "Class roster", icon: UsersRound, wide: true, body: <EmptyTable columns={["Name", "Attendance", "Recent result", "Notes"]} message="No students in your class yet." /> }] },
-      attendance: { title: "Attendance", subtitle: "Your class register", blocks: [{ title: "This week", icon: CalendarDays, body: <EmptyChart message="Attendance will appear here." /> }, { title: "Follow-ups", icon: AlertTriangle, body: empty("No follow-ups.") }] },
+      "my-class": { title: "My class", subtitle: "Students in your class", blocks: [{ title: "Class roster", icon: UsersRound, wide: true, body: <MyClassRoster /> }] },
+      attendance: {
+        title: "Attendance", subtitle: "Your class register",
+        metrics: [{ icon: CalendarCheck, label: "Present today", value: <AttendanceValue of="class-today" /> }, { icon: BarChart3, label: "Last 5 school days", value: <AttendanceValue of="class-week" /> }],
+        blocks: [{ title: "Take the register", icon: CalendarCheck, wide: true, body: <Register /> }, { title: "Last 5 school days", icon: CalendarDays, body: <AttendanceChart scope="class" /> }, { title: "Follow-ups", sub: "Absent 2+ days", icon: AlertTriangle, body: <AttendanceFollowUps /> }],
+      },
       classwork: { title: "Classwork", subtitle: "Assignments for your class", blocks: [{ title: "Assignments", icon: BookOpen, wide: true, body: <EmptyTable columns={["Title", "Subject", "Due", "Submitted"]} message="No classwork yet." /> }] },
       spaces: { title: "Spaces", subtitle: "Talk with your class", blocks: [{ title: "Class space", icon: MessageCircle, wide: true, body: <SpaceChat space="class-space" /> }] },
       assessments: {
         title: "Assessments", subtitle: "Mock tests you create, and upcoming tests and exams", headerAction: <CreateAssessmentButton kind="mock" label="Create class mock" />,
         blocks: [
           { title: "My mock tests", icon: SquareCheck, wide: true, body: <AssessmentTable view="mine" empty="You haven’t created any mock tests yet." /> },
+          { title: "Mock results", icon: BarChart3, wide: true, body: <ResultsSummary scope="mine" /> },
           { title: "Upcoming school tests & exams", icon: CalendarDays, wide: true, body: <UpcomingList view="class" limit={20} empty="Nothing coming up." /> },
         ],
         note: "Class teachers create mock tests. School tests come from subject teachers, and exams from the exam board.",
@@ -230,17 +238,17 @@ export const WORKSPACES: Record<Role, Workspace> = {
       { label: "Spaces", icon: MessageCircle, slug: "spaces" },
     ],
     sections: {
-      subjects: { title: "My subjects", subtitle: "Subjects offered by your institution", blocks: [{ title: "Subjects", icon: Layers3, wide: true, body: <SubjectsTool editable={false} /> }] },
-      classes: { title: "My classes", subtitle: "Years and classes in your institution", blocks: [{ title: "Years & classes", icon: UsersRound, wide: true, body: <YearsClassesTool editable={false} /> }] },
+      subjects: { title: "My subjects", subtitle: "Subjects you’ve been assigned", blocks: [{ title: "My subjects", icon: Layers3, wide: true, body: <MySubjects /> }, { title: "All subjects at your institution", icon: BookOpen, wide: true, body: <SubjectsTool editable={false} /> }] },
+      classes: { title: "My classes", subtitle: "Classes you teach", metrics: [{ icon: UsersRound, label: "Classes" , value: <PlacementCountValue of="my-classes" /> }, { icon: UsersRound, label: "Students taught", value: <PlacementCountValue of="my-students" /> }], blocks: [{ title: "Classes I teach", icon: UsersRound, wide: true, body: <MyTeaching /> }] },
       timetable: { title: "Timetable", subtitle: "Your teaching timetable", blocks: [{ title: "This week", icon: CalendarDays, wide: true, body: <EmptyTable columns={["Day", "Time", "Class", "Subject", "Room"]} message="No timetable yet." /> }] },
-      classwork: { title: "Classwork", subtitle: "Assignments and submissions", blocks: [{ title: "Assignments", icon: BookOpen, wide: true, body: <EmptyTable columns={["Title", "Class", "Due", "Submitted"]} message="No classwork yet." /> }, { title: "Marking queue", icon: ClipboardCheck, wide: true, body: empty("No submissions to mark.") }] },
+      classwork: { title: "Classwork", subtitle: "Assignments and marking", blocks: [{ title: "Marking queue", sub: "Tests with submissions waiting", icon: ClipboardCheck, wide: true, body: <MarkingQueue /> }, { title: "Assignments", icon: BookOpen, wide: true, body: <EmptyTable columns={["Title", "Class", "Due", "Submitted"]} message="No classwork yet." /> }] },
       assessments: {
         title: "Assessments", subtitle: "Your school tests and practice mocks",
         headerAction: <div className="header-actions"><CreateAssessmentButton kind="mock" label="Practice mock" /><CreateAssessmentButton kind="school-test" /></div>,
         blocks: [{ title: "Created by you", icon: ClipboardCheck, wide: true, body: <AssessmentTable view="mine" empty="You haven’t created any tests yet." /> }],
         note: "School tests are marked graded or non-graded and filed with the exam board, year admin and school admin. Exams are set by the exam board.",
       },
-      results: { title: "Results", subtitle: "Results for your graded tests", blocks: [{ title: "Graded tests & exams", icon: BarChart3, wide: true, body: <AssessmentTable view="results" empty="No graded tests yet." /> }] },
+      results: { title: "Results", subtitle: "Mark and publish results for tests you set", metrics: [{ icon: ClipboardCheck, label: "Answers to mark", value: <ToMarkCount /> }], blocks: [{ title: "Your tests", icon: BarChart3, wide: true, body: <ResultsSummary scope="mine" /> }] },
       messages: { title: "Messages", subtitle: "Talk with staff", blocks: [{ title: "Staff room", icon: BellRing, wide: true, body: <SpaceChat space="staff-room" /> }] },
       spaces: { title: "Spaces", subtitle: "Teaching spaces", blocks: [{ title: "Teachers’ space", icon: MessageCircle, wide: true, body: <SpaceChat space="teachers" /> }] },
       profile,
@@ -263,15 +271,15 @@ export const WORKSPACES: Record<Role, Workspace> = {
       { label: "Profile", icon: UserRound, slug: "profile" },
     ],
     sections: {
-      timetable: { title: "My timetable", subtitle: "Lessons and schedule", blocks: [{ title: "This week", icon: CalendarDays, wide: true, body: <EmptyTable columns={["Day", "Time", "Subject", "Teacher", "Room"]} message="No timetable information available." /> }, { title: "Coming up", icon: CalendarCheck, wide: true, body: <UpcomingList view="student" empty="No tests or exams coming up." /> }] },
-      subjects: { title: "My subjects", subtitle: "Subjects at your institution", blocks: [{ title: "Subjects", icon: BookOpen, wide: true, body: <SubjectsTool editable={false} /> }] },
+      timetable: { title: "My timetable", subtitle: "Lessons and schedule", blocks: [{ title: "This week", icon: CalendarDays, wide: true, body: <EmptyTable columns={["Day", "Time", "Subject", "Teacher", "Room"]} message="No timetable information available." /> }, { title: "Coming up", icon: CalendarCheck, body: <UpcomingList view="student" empty="No tests or exams coming up." /> }, { title: "My attendance", icon: CalendarDays, body: <StudentAttendance /> }] },
+      subjects: { title: "My subjects", subtitle: "Your class and subjects", blocks: [{ title: "My class", icon: UsersRound, body: <p className="muted-text"><StudentPlacementLabel /></p> }, { title: "Subjects", icon: BookOpen, body: <SubjectsTool editable={false} /> }] },
       assignments: { title: "Assignments", subtitle: "Classwork and submissions", blocks: [{ title: "Assignments", icon: FileText, wide: true, body: <EmptyTable columns={["Title", "Subject", "Due", "Status"]} message="No assignments available." /> }] },
       assessments: {
         title: "Assessments", subtitle: "Practice mocks, school tests and exams", headerAction: <CreateAssessmentButton kind="mock" label="Create practice mock" />,
         blocks: [{ title: "Your assessments", icon: SquareCheck, wide: true, body: <AssessmentTable view="student" empty="No assessments yet. Create a practice mock to get started." /> }],
-        note: "Practice mocks you create are private to you and don’t count towards your grades.",
+        note: "Practice mocks you create are private to you and don’t count towards your grades. You see their result as soon as you submit.",
       },
-      results: { title: "Results", subtitle: "Published results", blocks: [{ title: "Results", icon: BarChart3, wide: true, body: <EmptyTable columns={["Assessment", "Subject", "Date", "Score", "Grade"]} message="No results published yet." /> }] },
+      results: { title: "Results", subtitle: "Your marks once they’re published", blocks: [{ title: "Results", icon: BarChart3, wide: true, body: <MyResults /> }] },
       resources: { title: "Resources", subtitle: "Study notes and materials", blocks: [{ title: "Study notes", icon: FileText, body: empty("No notes available.") }, { title: "Shared materials", icon: FolderOpen, body: empty("No materials shared yet.") }] },
       spaces: { title: "Spaces", subtitle: "Student collaboration spaces", blocks: [{ title: "Student space", icon: UsersRound, wide: true, body: <SpaceChat space="student-space" /> }] },
       messages: { title: "Messages", subtitle: "Messages from your teachers", blocks: [{ title: "Inbox", icon: MessageCircle, wide: true, body: empty("No messages yet.") }] },

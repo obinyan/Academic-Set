@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { Activity, ArrowRight, BarChart3, BookOpen, CalendarCheck, CalendarDays, Check, ChevronDown, ClipboardCheck, GraduationCap, House, Layers3, MessageCircle, UserPlus, UsersRound } from "lucide-react";
 import { EmptyChart, EmptyState, Metric, PanelHead, RoleDashboard } from "../_components/role-dashboard";
 import { navFor } from "../_components/workspaces";
+import { PlacementCountValue } from "../_components/people-tools";
+import { AttendanceChart, AttendanceValue } from "../_components/attendance-tools";
 import { ActivityFeed, Count, UpcomingList } from "../_components/tools";
 import { SelectedYearText, YearSelect } from "../_components/session";
 
@@ -24,16 +26,16 @@ export default function YearAdminPage() {
     nav={navFor("year-admin")}>
 
     <div className="role-metrics-grid four">
-      <Metric icon={UsersRound} label="Students" />
-      <Metric icon={UsersRound} label="Staff" />
-      <Metric icon={CalendarCheck} label="Attendance" />
+      <Metric icon={UsersRound} label="Students" value={<PlacementCountValue of="year-students" />} />
+      <Metric icon={UsersRound} label="Staff" value={<PlacementCountValue of="year-staff" />} />
+      <Metric icon={CalendarCheck} label="Attendance" value={<AttendanceValue of="year-week" />} />
       <Metric icon={ClipboardCheck} label="Tests & exams" value={<Count of="year" />} />
     </div>
 
     <div className="design-grid year-grid">
       <article className="student-panel role-panel" id="attendance">
         <PanelHead icon={CalendarDays} title="Year attendance" sub="Weekly attendance by class"><span className="fake-select">This week <ChevronDown /></span></PanelHead>
-        <EmptyChart message="Class attendance will appear here." />
+        <AttendanceChart scope="year" />
       </article>
 
       <article className="student-panel role-panel" id="assessments">
@@ -45,8 +47,8 @@ export default function YearAdminPage() {
       <article className="student-panel role-panel" id="year-staff">
         <PanelHead icon={UsersRound} title="Year staff" />
         <div className="mini-stats">
-          <div><GraduationCap /><span>Teaching staff<b>—</b></span></div>
-          <div><UsersRound /><span>Non-teaching staff<b>—</b></span></div>
+          <div><GraduationCap /><span>Teaching staff<b><PlacementCountValue of="year-staff" /></b></span></div>
+          <div><Layers3 /><span>Classes<b><PlacementCountValue of="year-classes" /></b></span></div>
         </div>
         <h3 className="list-title"><ClipboardCheck /> Assignments & coordination</h3>
         <ul className="check-list">{coordination.map((c) => <li key={c}><Check />{c}</li>)}</ul>

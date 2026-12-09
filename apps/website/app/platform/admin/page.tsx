@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Activity, AlertTriangle, BarChart3, BookOpen, CalendarCheck, CalendarDays, ChevronDown, ClipboardCheck, Clock, House, Layers3, MessageSquare, Settings2, UserPlus, UserRound, UsersRound, Wallet } from "lucide-react";
 import { EmptyChart, EmptyState, PanelHead, RoleDashboard } from "../_components/role-dashboard";
 import { navFor } from "../_components/workspaces";
+import { AttendanceByGroup, AttendanceChart } from "../_components/attendance-tools";
 import { ActivityFeed, Count, UpcomingList, YearRows } from "../_components/tools";
 import { AdminManagement, AdminMetrics, InstitutionBadge } from "./admin-console";
 
@@ -34,8 +35,8 @@ export default function AdminPage() {
       <article className="student-panel role-panel" id="attendance">
         <PanelHead icon={BarChart3} title="Attendance" sub="Institution-wide daily attendance"><span className="fake-select">This week <ChevronDown /></span></PanelHead>
         <div className="attendance-split">
-          <EmptyChart min={90} max={100} message="Daily attendance will appear here." />
-          <div className="by-year" id="years"><h3>Attendance by year group</h3><YearRows empty="No year groups yet." /></div>
+          <AttendanceChart scope="institution" />
+          <div className="by-year" id="years"><h3>Attendance by year group</h3><AttendanceByGroup by="year" /></div>
         </div>
       </article>
       <article className="student-panel role-panel">

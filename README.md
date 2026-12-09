@@ -2,6 +2,10 @@
 
 The A-set public website and authenticated platform entry screens are one Next.js app in a pnpm workspace. One Vercel project deploys both from `apps/website`.
 
+## Documentation
+
+The full product and backend guide — roles, rules, flows, routes, data model, backend plan, feature status and a change log of every decision, bug and fix — is in [`docs/A-SET-PRODUCT-GUIDE.md`](docs/A-SET-PRODUCT-GUIDE.md). Keep it updated with every change.
+
 ## Routes
 
 Public website
@@ -32,6 +36,8 @@ While running `pnpm dev`:
 - Workspaces open without signing in (a yellow banner says so).
 
 None of this exists in the production build: `/dev` returns 404, the DEV button is hidden, and signed-out visitors are sent to sign-in.
+
+Testing is done locally. (An optional switch, `NEXT_PUBLIC_ASET_DEV_TOOLS=true`, can turn the developer tools on for a deployed site, but it is intentionally not used.)
 
 ## Run locally
 

@@ -5,6 +5,7 @@ import { createStaffAccount, grantYearAccess, institutionUsers, regenerateAccess
 import { useSession } from "../_components/session";
 import { EmptyState, Metric, PanelHead } from "../_components/role-dashboard";
 import { Count } from "../_components/tools";
+import { AttendanceValue } from "../_components/attendance-tools";
 
 type Created = { user: User; password: string; institutionCode: string };
 const copy = (text: string) => { navigator.clipboard?.writeText(text).catch(() => {}); };
@@ -28,7 +29,7 @@ export function AdminMetrics() {
   return <div className="role-metrics-grid four">
     <Metric icon={UsersRound} label="Students" value={n(people.filter((u) => u.roles.includes("student")).length)} />
     <Metric icon={UserRound} label="Staff" value={n(people.filter((u) => !u.roles.includes("student")).length)} />
-    <Metric icon={CalendarCheck} label="Attendance" />
+    <Metric icon={CalendarCheck} label="Attendance" value={ok ? <AttendanceValue of="institution-week" /> : "—"} />
     <Metric icon={Layers3} label="Active classes" value={ok ? <Count of="classes" /> : "—"} />
   </div>;
 }
