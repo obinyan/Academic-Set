@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeftRight, ChevronRight, LogOut, Plus, UserRound } from "lucide-react";
+import { ArrowLeftRight, ChevronRight, LogOut, Plus, UserRound, UsersRound as UsersRoundIcon } from "lucide-react";
 import { addTeachingRole, getState, ROLE_HOME, ROLE_LABEL, signOut, subscribe, switchRole, type Role } from "@/lib/demo-store";
 
 const IS_DEV = process.env.NODE_ENV === "development";
@@ -67,6 +67,7 @@ export function UserChip() {
     {open && <div className="user-menu-pop">
       {user ? <>
         <p><b>{user.name}</b><small>{user.email}</small>{institution && <small>{institution.name} · {institution.code}</small>}</p>
+        {role && <a href={`/platform/${role}/profile`}><UserRound /> Profile & password</a>}
         <button type="button" onClick={() => { signOut(); router.push("/platform/sign-in"); }}><LogOut /> Sign out</button>
       </> : <>
         <p><small>Not signed in</small></p>
@@ -85,7 +86,8 @@ export function TeachingSwitch({ current }: { current: "class-teacher" | "subjec
   const otherLabel = ROLE_LABEL[other].toLowerCase();
   const [confirming, setConfirming] = useState(false);
 
-  if (!user || hasOther) {
+  // Only a teacher in this workspace can add the other one (not someone previewing it in development).
+  if (!user || hasOther || !user.roles.includes(current)) {
     return <div className="role-workspace-switch">
       <span>Switch workspace</span>
       <a href={ROLE_HOME[other]} onClick={() => { if (user) switchRole(other); }}><ArrowLeftRight /><span>{ROLE_LABEL[other]}</span></a>
@@ -103,4 +105,52 @@ export function TeachingSwitch({ current }: { current: "class-teacher" | "subjec
           </div>
         </div>}
   </div>;
+}
+
+/** "Good morning, <name>". Uses the viewer's clock, so it renders after mount. */
+export function Greeting() {
+  const { user } = useSession();
+  const [part, setPart] = useState<string | null>(null);
+  useEffect(() => {
+    const h = new Date().getHours();
+    setPart(h < 12 ? "morning" : h < 17 ? "afternoon" : "evening");
+  }, []);
+  return <>{part ? `Good ${part}` : "Welcome"}{user ? `, ${user.name}` : ""}</>;
+}
+
+const YEAR_KEY = "aset-selected-year";
+const YEAR_EVENT = "aset-selected-year-change";
+
+/** The year a year admin is currently viewing. Only years the general admin granted are allowed. */
+export function useSelectedYear() {
+  const { user } = useSession();
+  const years = user?.yearGroups ?? [];
+  const [stored, setStored] = useState<string | null>(null);
+  useEffect(() => {
+    const read = () => { try { setStored(window.sessionStorage.getItem(YEAR_KEY)); } catch { /* ignore */ } };
+    read();
+    window.addEventListener(YEAR_EVENT, read);
+    return () => window.removeEventListener(YEAR_EVENT, read);
+  }, []);
+  const year = stored && years.includes(stored) ? stored : years[0] ?? null;
+  const setYear = (y: string) => {
+    try { window.sessionStorage.setItem(YEAR_KEY, y); } catch { /* ignore */ }
+    window.dispatchEvent(new Event(YEAR_EVENT));
+  };
+  return { year, years, setYear };
+}
+
+export function YearSelect() {
+  const { year, years, setYear } = useSelectedYear();
+  return <label className="year-select">
+    <UsersRoundIcon />
+    {years.length > 1
+      ? <select value={year ?? ""} onChange={(e) => setYear(e.target.value)} aria-label="Year">{years.map((y) => <option key={y} value={y}>{y}</option>)}</select>
+      : <b>{year ?? "No year assigned"}</b>}
+  </label>;
+}
+
+export function SelectedYearText({ suffix = "" }: { suffix?: string }) {
+  const { year } = useSelectedYear();
+  return <>{year ?? "Your year"}{suffix}</>;
 }

@@ -70,7 +70,7 @@ export default function SignInForm() {
     <label>Email<span className="auth-input"><Mail /><input name="email" type="email" placeholder="Enter your email" autoComplete="username" required /></span></label>
     <label>Password<span className="auth-input"><LockKeyhole /><input name="password" type={show ? "text" : "password"} placeholder="Enter your password" autoComplete="current-password" required /><button type="button" className="show-password" onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"}>{show ? <EyeOff /> : <Eye />}</button></span></label>
     {group === "staff" && staffRole !== "admin" && <p className="access-hint">Use the login details your general admin gave you.</p>}
-    <div className="auth-options"><label className="remember"><input type="checkbox" /> Remember me</label><a href="#support">Forgot password?</a></div>
+    <div className="auth-options"><label className="remember"><input type="checkbox" /> Remember me</label><a href="/platform/forgot-password">Forgot password?</a></div>
     <button className="auth-submit" type="submit">Sign in to A-set <span>→</span></button>
     <p className="auth-status" aria-live="polite">{error}</p>
   </form>;

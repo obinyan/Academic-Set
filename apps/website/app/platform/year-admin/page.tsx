@@ -1,40 +1,67 @@
 import type { Metadata } from "next";
-import { ArrowRight, BarChart3, BellRing, CalendarDays, CheckSquare, ClipboardList, House, Layers3, MessageCircle, UserRoundCheck, UsersRound } from "lucide-react";
-import { EmptyState, Metric, RoleDashboard } from "../_components/role-dashboard";
+import { Activity, ArrowRight, BarChart3, BookOpen, CalendarCheck, CalendarDays, Check, ChevronDown, ClipboardCheck, GraduationCap, House, Layers3, MessageCircle, UserPlus, UsersRound } from "lucide-react";
+import { EmptyChart, EmptyState, Metric, PanelHead, RoleDashboard } from "../_components/role-dashboard";
+import { navFor } from "../_components/workspaces";
+import { ActivityFeed, Count, UpcomingList } from "../_components/tools";
+import { SelectedYearText, YearSelect } from "../_components/session";
 
 export const metadata: Metadata = { title: "Year admin workspace | A-set", description: "Year admin dashboard." };
 
-const nav = [
-  { label: "Overview", icon: House, active: true, href: "/platform/year-admin" },
-  { label: "Classes", icon: Layers3, href: "#classes" },
-  { label: "Students", icon: UsersRound, href: "#students" },
-  { label: "Teachers", icon: UserRoundCheck, href: "#teachers" },
-  { label: "Attendance", icon: CalendarDays, href: "#attendance" },
-  { label: "Results", icon: BarChart3 },
-  { label: "Messages", icon: BellRing },
-  { label: "Spaces", icon: MessageCircle },
+
+const coordination = [
+  "Subject teaching across the year",
+  "Year coordination & student support",
+  "Practice mock coordination with class teachers",
+  "Assessment and result monitoring",
 ];
 
 export default function YearAdminPage() {
-  return <RoleDashboard role="Year admin" roleKey="year-admin" eyebrow="YEAR ADMIN WORKSPACE" subtitle="Classes, students and teachers in your year group" nav={nav}>
-    <div className="role-metrics-grid"><Metric icon={Layers3} label="Classes in year" /><Metric icon={UsersRound} label="Students in year" /><Metric icon={CalendarDays} label="Attendance this week" /></div>
-    <div className="role-dashboard-grid admin-grid">
-      <article className="student-panel role-panel" id="classes">
-        <div className="panel-heading"><span className="panel-icon icon-lavender"><Layers3 /></span><div><h2>Classes</h2><p>Classes and class teachers in your year</p></div></div>
-        <div className="role-table-wrap"><table className="role-table"><thead><tr><th>Class</th><th>Class teacher</th><th>Students</th><th>Attendance</th></tr></thead><tbody><tr><td colSpan={4}><EmptyState>No classes assigned to your year yet.</EmptyState></td></tr></tbody></table></div>
-      </article>
+  return <RoleDashboard
+    role="Year admin" roleKey="year-admin" greet
+    subtitle={<><SelectedYearText /> • Year overview</>}
+    badge={<><small>Year Head Workspace</small><YearSelect /></>}
+    searchPlaceholder="Search students, staff, classes…"
+    nav={navFor("year-admin")}>
+
+    <div className="role-metrics-grid four">
+      <Metric icon={UsersRound} label="Students" />
+      <Metric icon={UsersRound} label="Staff" />
+      <Metric icon={CalendarCheck} label="Attendance" />
+      <Metric icon={ClipboardCheck} label="Tests & exams" value={<Count of="year" />} />
+    </div>
+
+    <div className="design-grid year-grid">
       <article className="student-panel role-panel" id="attendance">
-        <div className="panel-heading"><span className="panel-icon icon-lilac"><CalendarDays /></span><div><h2>Attendance overview</h2><p>Across all classes in your year</p></div><a href="#attendance" className="panel-action">Details <ArrowRight /></a></div>
-        <div className="role-chart-placeholder"><BarChart3 /><span>Attendance data will appear here.</span></div>
+        <PanelHead icon={CalendarDays} title="Year attendance" sub="Weekly attendance by class"><span className="fake-select">This week <ChevronDown /></span></PanelHead>
+        <EmptyChart message="Class attendance will appear here." />
       </article>
-      <article className="student-panel role-panel" id="students">
-        <div className="panel-heading"><span className="panel-icon icon-lavender"><UsersRound /></span><div><h2>Students needing attention</h2><p>Low attendance or falling results</p></div></div>
-        <EmptyState>No follow-ups right now.</EmptyState>
+
+      <article className="student-panel role-panel" id="assessments">
+        <PanelHead icon={ClipboardCheck} title="Tests & exams" sub="School tests and exams in your year"><a href="/platform/year-admin/assessments" className="panel-action">View all <ArrowRight /></a></PanelHead>
+        <UpcomingList view="year" empty="No school tests or exams for this year yet." limit={4} />
+        <p className="role-guidance"><Check /> You can follow every test and exam here. Subject teachers set school tests; the exam board sets exams.</p>
       </article>
-      <article className="student-panel role-panel" id="teachers">
-        <div className="panel-heading"><span className="panel-icon icon-lavender"><ClipboardList /></span><div><h2>Teachers in your year</h2><p>Class and subject teachers</p></div></div>
-        <EmptyState>No teachers assigned yet.</EmptyState>
-        <p className="role-guidance"><CheckSquare /> Graded tests and exams are approved by the exam board.</p>
+
+      <article className="student-panel role-panel" id="year-staff">
+        <PanelHead icon={UsersRound} title="Year staff" />
+        <div className="mini-stats">
+          <div><GraduationCap /><span>Teaching staff<b>—</b></span></div>
+          <div><UsersRound /><span>Non-teaching staff<b>—</b></span></div>
+        </div>
+        <h3 className="list-title"><ClipboardCheck /> Assignments & coordination</h3>
+        <ul className="check-list">{coordination.map((c) => <li key={c}><Check />{c}</li>)}</ul>
+        <a href="/platform/year-admin/staff" className="soft-button">View staff & assignments <ArrowRight /></a>
+      </article>
+    </div>
+
+    <div className="design-grid two-wide">
+      <article className="student-panel role-panel">
+        <PanelHead icon={Activity} title="Year activity" sub="Key coordination updates and actions" />
+        <ActivityFeed view="year" />
+      </article>
+      <article className="student-panel role-panel" id="calendar">
+        <PanelHead icon={CalendarDays} title="Upcoming year calendar" sub="Key events and assessments"><a href="/platform/year-admin/calendar" className="panel-action">View calendar <ArrowRight /></a></PanelHead>
+        <UpcomingList view="year" empty="No upcoming events." />
       </article>
     </div>
   </RoleDashboard>;

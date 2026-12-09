@@ -6,7 +6,9 @@ import { DEMO_ACCOUNTS, DEMO_INSTITUTION, DEMO_PASSWORD, devSignInAs, loadDemoDa
 import { PLATFORM_PAGES } from "../platform/_components/dev-navigator";
 import { useSession } from "../platform/_components/session";
 
-export default function DevTools() {
+type PageGroup = { group: string; items: { label: string; href: string }[] };
+
+export default function DevTools({ sections }: { sections: PageGroup[] }) {
   const router = useRouter();
   const { user, role, institution } = useSession();
   const [note, setNote] = useState("");
@@ -17,6 +19,11 @@ export default function DevTools() {
     <section className="dev-card">
       <h2>Every page</h2>
       <div className="dev-links">{PLATFORM_PAGES.map((g) => <div key={g.group}><small>{g.group}</small>{g.items.map((p) => <a key={p.href} href={p.href}>{p.label}<span>{p.href}</span></a>)}</div>)}</div>
+    </section>
+
+    <section className="dev-card">
+      <h2>Every workspace section</h2>
+      <div className="dev-links six">{sections.map((g) => <div key={g.group}><small>{g.group}</small>{g.items.map((p) => <a key={p.href} href={p.href}>{p.label}</a>)}</div>)}</div>
     </section>
 
     <section className="dev-card">

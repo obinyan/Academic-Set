@@ -6,6 +6,7 @@ export const PLATFORM_PAGES = [
   { group: "Access", items: [
     { label: "Sign in", href: "/platform/sign-in" },
     { label: "Create account", href: "/platform/create-account" },
+    { label: "Forgot password", href: "/platform/forgot-password" },
   ] },
   { group: "Workspaces", items: [
     { label: "General admin", href: "/platform/admin" },
@@ -19,6 +20,7 @@ export const PLATFORM_PAGES = [
     { label: "Homepage", href: "/" },
     { label: "How it works", href: "/how-it-works" },
     { label: "Contact & Help", href: "/contact" },
+    { label: "Privacy / Terms / Accessibility", href: "/privacy" },
   ] },
 ];
 
