@@ -12,6 +12,10 @@ export type Institution = {
   code: string;
   /** Shown before money amounts, e.g. ₦ */
   currency?: string;
+  /** Last day of the academic session — "Full session" groups end here. */
+  sessionEnd?: string;
+  plan?: Plan;
+  licenceKey?: string;
   teacherCode: string;
   studentCode: string;
   teacherCodeActive: boolean;
@@ -112,6 +116,37 @@ export type Payment = {
   status: "verified" | "pending"; recordedByName: string; createdAt: string;
 };
 
+export type DirectMessage = { id: string; institutionId: string; fromId: string; toId: string; text: string; createdAt: string; readAt?: string };
+export type Resource = { id: string; institutionId: string; title: string; description: string; link?: string; subject: string; yearGroup: string; className?: string; createdBy: string; createdByName: string; createdAt: string };
+export type StudyNote = { id: string; institutionId: string; userId: string; title: string; body: string; updatedAt: string };
+
+/** A student the class teacher appoints to moderate their class's students-only space. */
+export type ClassLead = { id: string; institutionId: string; yearGroup: string; className: string; presidentId: string; appointedBy: string; appointedAt: string };
+
+export type GroupKind = "study" | "project";
+export type GroupDuration = "24h" | "3d" | "1w" | "2w" | "1m" | "session";
+export const DURATION_LABEL: Record<GroupDuration, string> = { "24h": "24 hours", "3d": "3 days", "1w": "1 week", "2w": "2 weeks", "1m": "1 month", session: "Full session" };
+/**
+ * A private group page. Study groups: any student creates one with at least one classmate.
+ * Group projects: assigned by a teacher to students they teach. When the timeline ends the page
+ * locks automatically and moves to the archive (read-only, never deleted).
+ */
+export type Group = {
+  id: string; institutionId: string; kind: GroupKind; title: string; purpose: string; memberIds: string[];
+  createdBy: string; createdByName: string; creatorRole: Role; yearGroup: string; className?: string; subject?: string;
+  duration: GroupDuration; startsAt: string; endsAt: string;
+  maxMarks?: number;
+  submission?: { text: string; link?: string; submittedAt: string; submittedById: string; submittedByName: string };
+  mark?: number; feedback?: string; returnedAt?: string;
+};
+export type GroupPost = { id: string; institutionId: string; groupId: string; kind: "message" | "note"; userId: string; userName: string; text: string; createdAt: string };
+
+/** Standard: anyone can sign up. Licensed: unlocked with an A-set licence key (larger institutions). */
+export type Plan = "standard" | "licensed";
+export type LicenceKey = { key: string; label: string; createdAt: string; usedBy?: string; usedAt?: string };
+export type Feature = "year-admins" | "exam-board";
+export const PLAN_FEATURES: Record<Plan, Feature[]> = { standard: [], licensed: ["year-admins", "exam-board"] };
+
 export type IncidentType = "focus-lost" | "offline" | "reconnected" | "time-up";
 export type Incident = {
   id: string; institutionId: string; assessmentId: string; attemptId: string; studentId: string; studentName: string;
@@ -137,6 +172,14 @@ type Db = {
   feeItems: FeeItem[];
   payments: Payment[];
   incidents: Incident[];
+  dms: DirectMessage[];
+  resources: Resource[];
+  notes: StudyNote[];
+  groups: Group[];
+  groupPosts: GroupPost[];
+  classLeads: ClassLead[];
+  /** Issued by A-set (not per institution). */
+  licenceKeys: LicenceKey[];
 };
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -159,7 +202,7 @@ export const ROLE_HOME: Record<Role, string> = {
 
 const KEY = "aset-demo-db-v1";
 const EVENT = "aset-demo-db-change";
-const empty = (): Db => ({ institutions: [], users: [], session: null, assessments: [], years: [], subjects: [], messages: [], assignments: [], attempts: [], attendance: [], lessons: [], tasks: [], submissions: [], feeItems: [], payments: [], incidents: [] });
+const empty = (): Db => ({ institutions: [], users: [], session: null, assessments: [], years: [], subjects: [], messages: [], assignments: [], attempts: [], attendance: [], lessons: [], tasks: [], submissions: [], feeItems: [], payments: [], incidents: [], dms: [], resources: [], notes: [], groups: [], groupPosts: [], classLeads: [], licenceKeys: [] });
 
 function read(): Db {
   if (typeof window === "undefined") return empty();
@@ -226,9 +269,13 @@ export function institutionUsers(institutionId: string) {
 
 // ---------- Sign-up ----------
 
-export function signUpAdmin(input: { institutionName: string; name: string; email: string; password: string }): Result<User> {
+export function signUpAdmin(input: { institutionName: string; name: string; email: string; password: string; licenceKey?: string }): Result<User> {
   const db = read();
   if (db.users.some((u) => norm(u.email) === norm(input.email))) return { ok: false, error: "An account with this email already exists. Sign in instead." };
+  const keyText = input.licenceKey?.trim();
+  const key = keyText ? db.licenceKeys.find((k) => norm(k.key) === norm(keyText)) : undefined;
+  if (keyText && !key) return { ok: false, error: "That licence key isn’t valid. Check it, or leave it empty to start on the Standard plan." };
+  if (key?.usedBy) return { ok: false, error: "That licence key has already been used." };
   const institution: Institution = {
     id: id(),
     name: input.institutionName.trim(),
@@ -238,8 +285,11 @@ export function signUpAdmin(input: { institutionName: string; name: string; emai
     studentCode: randomCode("STU"),
     teacherCodeActive: true,
     studentCodeActive: true,
+    plan: key ? "licensed" : "standard",
+    licenceKey: key?.key,
     createdAt: new Date().toISOString(),
   };
+  if (key) { key.usedBy = institution.id; key.usedAt = new Date().toISOString(); }
   const user: User = { id: id(), institutionId: institution.id, name: input.name.trim(), email: input.email.trim(), password: input.password, roles: ["admin"], createdAt: new Date().toISOString() };
   db.institutions.push(institution);
   db.users.push(user);
@@ -322,6 +372,8 @@ export function createStaffAccount(input: { role: "year-admin" | "exam-board"; n
   const db = read();
   const admin = currentAdmin(db);
   if (!admin) return { ok: false, error: "Only a general admin can create staff accounts." };
+  const inst = db.institutions.find((i) => i.id === admin.institutionId);
+  if (!hasFeature(inst, input.role === "year-admin" ? "year-admins" : "exam-board")) return { ok: false, error: "Year admins and the exam board are part of the Licensed plan. Add a licence key in Settings to unlock them." };
   if (db.users.some((u) => norm(u.email) === norm(input.email))) return { ok: false, error: "An account with this email already exists." };
   const password = tempPassword();
   const user: User = { id: id(), institutionId: admin.institutionId, name: input.name.trim(), email: input.email.trim(), password, roles: [input.role], yearGroups: input.role === "year-admin" && input.yearGroup?.trim() ? [input.yearGroup.trim()] : undefined, createdBy: admin.id, createdAt: new Date().toISOString() };
@@ -403,7 +455,8 @@ export function institutionContent(institutionId: string) {
   const db = read();
   const mine = <T extends { institutionId: string }>(list: T[]) => list.filter((x) => x.institutionId === institutionId);
   return { assessments: mine(db.assessments), years: mine(db.years), subjects: mine(db.subjects), messages: mine(db.messages), assignments: mine(db.assignments), attempts: mine(db.attempts), attendance: mine(db.attendance),
-    lessons: mine(db.lessons), tasks: mine(db.tasks), submissions: mine(db.submissions), feeItems: mine(db.feeItems), payments: mine(db.payments), incidents: mine(db.incidents) };
+    lessons: mine(db.lessons), tasks: mine(db.tasks), submissions: mine(db.submissions), feeItems: mine(db.feeItems), payments: mine(db.payments), incidents: mine(db.incidents),
+    dms: mine(db.dms), resources: mine(db.resources), notes: mine(db.notes), groups: mine(db.groups), groupPosts: mine(db.groupPosts), classLeads: mine(db.classLeads) };
 }
 
 /** Who may create what: anyone → mock; subject teacher → school test; exam board → exam. */
@@ -419,6 +472,7 @@ export function createAssessment(input: { kind: AssessmentKind; title: string; s
   const me = sessionUser(db);
   if (!me) return { ok: false, error: "Sign in to create tests." };
   if (!canCreate(me.role, input.kind)) return { ok: false, error: "Your role can't create this kind of assessment." };
+  if (input.kind === "exam" && !hasFeature(db.institutions.find((i) => i.id === me.user.institutionId), "exam-board")) return { ok: false, error: "Exams are part of the Licensed plan." };
   const a: Assessment = {
     id: id(), institutionId: me.user.institutionId, kind: input.kind,
     title: input.title.trim(), subject: input.subject.trim(), yearGroup: input.yearGroup.trim(), className: input.className?.trim() || undefined,
@@ -915,6 +969,282 @@ export function resolveIncident(incidentId: string, note: string) {
   write(db);
 }
 
+// ---------- Plans & licence keys ----------
+
+/** Institutions created before plans existed count as Licensed so nothing they use disappears. */
+export function planOf(inst?: Institution | null): Plan { return inst?.plan ?? "licensed"; }
+export function hasFeature(inst: Institution | null | undefined, f: Feature) { return PLAN_FEATURES[planOf(inst)].includes(f); }
+
+export function applyLicenceKey(keyText: string): Result<true> {
+  const db = read();
+  const inst = adminInstitution(db);
+  if (!inst) return { ok: false, error: "Only a general admin can add a licence key." };
+  const key = db.licenceKeys.find((k) => norm(k.key) === norm(keyText.trim()));
+  if (!key) return { ok: false, error: "That licence key isn’t valid." };
+  if (key.usedBy && key.usedBy !== inst.id) return { ok: false, error: "That licence key has already been used by another institution." };
+  key.usedBy = inst.id; key.usedAt = key.usedAt ?? new Date().toISOString();
+  inst.plan = "licensed"; inst.licenceKey = key.key;
+  write(db);
+  return { ok: true, value: true };
+}
+
+/** A-set side (stand-in for the A-set owner console): issue a licence key. Developer tools only for now. */
+export function issueLicenceKey(label: string) {
+  const db = read();
+  const part = () => randomCode("X", 4).slice(2);
+  const key: LicenceKey = { key: `ASET-${part()}-${part()}-${part()}`, label: label.trim() || "Unlabelled", createdAt: new Date().toISOString() };
+  db.licenceKeys.push(key);
+  write(db);
+  return key;
+}
+
+export function allLicenceKeys() { return read().licenceKeys; }
+
+// ---------- Direct messages ----------
+
+/**
+ * Who may message whom (one-to-one):
+ * staff ↔ any staff · general admin ↔ anyone · teachers ↔ students they teach (class or subject) · students ↔ their own teachers.
+ * Students can't message other students privately (they use the student space).
+ */
+export function canMessage(from: User, to: User, assignments: Assignment[]) {
+  if (from.id === to.id || from.institutionId !== to.institutionId) return false;
+  const isStudent = (u: User) => u.roles.length === 1 && u.roles[0] === "student";
+  if (from.roles.includes("admin") || to.roles.includes("admin")) return true;
+  if (!isStudent(from) && !isStudent(to)) return true;
+  if (isStudent(from) && isStudent(to)) return false;
+  const [student, teacher] = isStudent(from) ? [from, to] : [to, from];
+  const place = assignments.find((a) => a.kind === "student" && a.userId === student.id);
+  if (!place) return false;
+  return assignments.some((a) => a.userId === teacher.id && (a.kind === "class-teacher" || a.kind === "subject-teacher") && same(a.yearGroup, place.yearGroup) && same(a.className, place.className));
+}
+
+export function sendDirectMessage(toId: string, text: string): Result<DirectMessage> {
+  const db = read();
+  const me = sessionUser(db);
+  const to = db.users.find((u) => u.id === toId);
+  if (!me || !to) return { ok: false, error: "Recipient not found." };
+  if (!canMessage(me.user, to, db.assignments)) return { ok: false, error: "You can’t message this person." };
+  if (!text.trim()) return { ok: false, error: "Write a message." };
+  const m: DirectMessage = { id: id(), institutionId: me.user.institutionId, fromId: me.user.id, toId, text: text.trim(), createdAt: new Date().toISOString() };
+  db.dms.push(m);
+  write(db);
+  return { ok: true, value: m };
+}
+
+export function markConversationRead(otherId: string) {
+  const db = read();
+  const me = sessionUser(db);
+  if (!me) return;
+  let changed = false;
+  for (const m of db.dms) if (m.toId === me.user.id && m.fromId === otherId && !m.readAt) { m.readAt = new Date().toISOString(); changed = true; }
+  if (changed) write(db);
+}
+
+// ---------- Resources & study notes ----------
+
+/** Teachers share material with classes they teach (or their own class). */
+export function shareResource(input: { title: string; description: string; link?: string; subject: string; yearGroup: string; className?: string }): Result<Resource> {
+  const db = read();
+  const me = sessionUser(db);
+  if (!me) return { ok: false, error: "Sign in first." };
+  if (!input.className || !canSetWorkFor(db, me.user.id, input.yearGroup, input.className, input.subject)) return { ok: false, error: "You can only share with classes (and subjects) you’ve been assigned." };
+  if (!input.title.trim() || (!input.description.trim() && !input.link?.trim())) return { ok: false, error: "Add a title and a description or link." };
+  const r: Resource = { id: id(), institutionId: me.user.institutionId, title: input.title.trim(), description: input.description.trim(), link: input.link?.trim() || undefined, subject: input.subject.trim(), yearGroup: input.yearGroup, className: input.className, createdBy: me.user.id, createdByName: me.user.name, createdAt: new Date().toISOString() };
+  db.resources.push(r);
+  write(db);
+  return { ok: true, value: r };
+}
+
+export function deleteResource(resourceId: string) {
+  const db = read();
+  const me = sessionUser(db);
+  if (!me) return;
+  db.resources = db.resources.filter((r) => !(r.id === resourceId && (r.createdBy === me.user.id || me.user.roles.includes("admin"))));
+  write(db);
+}
+
+/** Private notes — only their owner ever sees them. */
+export function saveNote(input: { id?: string; title: string; body: string }): Result<StudyNote> {
+  const db = read();
+  const me = sessionUser(db);
+  if (!me) return { ok: false, error: "Sign in first." };
+  if (!input.title.trim() && !input.body.trim()) return { ok: false, error: "Write something first." };
+  const existing = input.id ? db.notes.find((n) => n.id === input.id && n.userId === me.user.id) : undefined;
+  const note: StudyNote = { id: existing?.id ?? id(), institutionId: me.user.institutionId, userId: me.user.id, title: input.title.trim() || "Untitled note", body: input.body, updatedAt: new Date().toISOString() };
+  db.notes = db.notes.filter((n) => n.id !== note.id);
+  db.notes.push(note);
+  write(db);
+  return { ok: true, value: note };
+}
+
+export function deleteNote(noteId: string) {
+  const db = read();
+  const me = sessionUser(db);
+  if (!me) return;
+  db.notes = db.notes.filter((n) => !(n.id === noteId && n.userId === me.user.id));
+  write(db);
+}
+
+// ---------- Groups: study groups & group projects ----------
+
+/** Default session end: the next 31 July. */
+export function defaultSessionEnd(now = new Date()) {
+  const y = now.getMonth() >= 7 ? now.getFullYear() + 1 : now.getFullYear();
+  return `${y}-07-31`;
+}
+
+export function setSessionEnd(date: string) {
+  const db = read();
+  const inst = adminInstitution(db);
+  if (!inst || !date) return;
+  inst.sessionEnd = date;
+  write(db);
+}
+
+function endFor(duration: GroupDuration, start: Date, inst?: Institution) {
+  const d = new Date(start);
+  switch (duration) {
+    case "24h": d.setHours(d.getHours() + 24); break;
+    case "3d": d.setDate(d.getDate() + 3); break;
+    case "1w": d.setDate(d.getDate() + 7); break;
+    case "2w": d.setDate(d.getDate() + 14); break;
+    case "1m": d.setMonth(d.getMonth() + 1); break;
+    case "session": return new Date((inst?.sessionEnd ?? defaultSessionEnd(start)) + "T23:59:59").toISOString();
+  }
+  return d.toISOString();
+}
+
+/** Active until its end time; then it is locked and archived automatically. */
+export function groupIsActive(g: Group, now = Date.now()) { return new Date(g.endsAt).getTime() > now; }
+
+/** Members can read and post; the teacher who set a project and the general admin can view (monitoring). */
+export function canViewGroup(user: User, g: Group) {
+  if (user.institutionId !== g.institutionId) return false;
+  return g.memberIds.includes(user.id) || g.createdBy === user.id || user.roles.includes("admin");
+}
+
+/** Study groups are created by a student with classmates from their own year. */
+export function createStudyGroup(input: { title: string; purpose: string; memberIds: string[]; duration: GroupDuration }): Result<Group> {
+  const db = read();
+  const me = sessionUser(db);
+  if (!me || me.role !== "student") return { ok: false, error: "Only students create study groups." };
+  const place = db.assignments.find((a) => a.kind === "student" && a.userId === me.user.id);
+  if (!place) return { ok: false, error: "You need to be placed in a class first." };
+  const others = [...new Set(input.memberIds)].filter((x) => x !== me.user.id);
+  if (others.length < 1) return { ok: false, error: "A group needs at least two students: add at least one classmate." };
+  const ok = others.every((uid) => db.assignments.some((a) => a.kind === "student" && a.userId === uid && same(a.yearGroup, place.yearGroup)));
+  if (!ok) return { ok: false, error: "You can only add students from your own year." };
+  if (!input.title.trim()) return { ok: false, error: "Give the group a name." };
+  const inst = db.institutions.find((i) => i.id === me.user.institutionId);
+  const start = new Date();
+  const g: Group = { id: id(), institutionId: me.user.institutionId, kind: "study", title: input.title.trim(), purpose: input.purpose.trim(), memberIds: [me.user.id, ...others],
+    createdBy: me.user.id, createdByName: me.user.name, creatorRole: "student", yearGroup: place.yearGroup, className: place.className, duration: input.duration, startsAt: start.toISOString(), endsAt: endFor(input.duration, start, inst) };
+  db.groups.push(g);
+  write(db);
+  return { ok: true, value: g };
+}
+
+/** Teachers who teach in a year (subject teacher of any class in it, or class teacher of one of its classes). */
+export function teachesInYear(db: Pick<Db, "assignments">, userId: string, yearGroup: string, subject?: string) {
+  return db.assignments.some((a) => a.userId === userId && same(a.yearGroup, yearGroup) &&
+    (a.kind === "class-teacher" || (a.kind === "subject-teacher" && (!subject || same(a.subject, subject)))));
+}
+
+/** Group projects are assigned by a teacher to students from the same year (they can be in different classes). */
+export function createGroupProject(input: { title: string; purpose: string; subject: string; yearGroup: string; memberIds: string[]; duration: GroupDuration; maxMarks: number }): Result<Group> {
+  const db = read();
+  const me = sessionUser(db);
+  if (!me || !(me.role === "class-teacher" || me.role === "subject-teacher")) return { ok: false, error: "Only teachers assign group projects." };
+  if (!teachesInYear(db, me.user.id, input.yearGroup, me.role === "subject-teacher" ? input.subject : undefined)) return { ok: false, error: "You can only assign projects in a year (and subject) you teach." };
+  const members = [...new Set(input.memberIds)];
+  if (members.length < 2) return { ok: false, error: "A group needs at least two students." };
+  const inYear = members.every((uid) => db.assignments.some((a) => a.kind === "student" && a.userId === uid && same(a.yearGroup, input.yearGroup)));
+  if (!inYear) return { ok: false, error: `All members must be students in ${input.yearGroup}.` };
+  if (!input.title.trim()) return { ok: false, error: "Give the project a title." };
+  const inst = db.institutions.find((i) => i.id === me.user.institutionId);
+  const start = new Date();
+  const classes = [...new Set(members.map((uid) => db.assignments.find((a) => a.kind === "student" && a.userId === uid)!.className))];
+  const g: Group = { id: id(), institutionId: me.user.institutionId, kind: "project", title: input.title.trim(), purpose: input.purpose.trim(), memberIds: members,
+    createdBy: me.user.id, createdByName: me.user.name, creatorRole: me.role, yearGroup: input.yearGroup, className: classes.length === 1 ? classes[0] : undefined, subject: input.subject.trim(),
+    duration: input.duration, startsAt: start.toISOString(), endsAt: endFor(input.duration, start, inst), maxMarks: input.maxMarks };
+  db.groups.push(g);
+  write(db);
+  return { ok: true, value: g };
+}
+
+export function postToGroup(groupId: string, text: string, kind: "message" | "note" = "message"): Result<GroupPost> {
+  const db = read();
+  const me = sessionUser(db);
+  const g = db.groups.find((x) => x.id === groupId);
+  if (!me || !g) return { ok: false, error: "Group not found." };
+  if (!(g.memberIds.includes(me.user.id) || g.createdBy === me.user.id)) return { ok: false, error: "Only members can post." };
+  if (!groupIsActive(g)) return { ok: false, error: "This group has ended and is archived (read-only)." };
+  if (!text.trim()) return { ok: false, error: "Write something first." };
+  const post: GroupPost = { id: id(), institutionId: g.institutionId, groupId, kind, userId: me.user.id, userName: me.user.name, text: text.trim(), createdAt: new Date().toISOString() };
+  db.groupPosts.push(post);
+  write(db);
+  return { ok: true, value: post };
+}
+
+export function submitGroupWork(groupId: string, text: string, link?: string): Result<true> {
+  const db = read();
+  const me = sessionUser(db);
+  const g = db.groups.find((x) => x.id === groupId);
+  if (!me || !g || g.kind !== "project" || !g.memberIds.includes(me.user.id)) return { ok: false, error: "Only group members can submit." };
+  if (!groupIsActive(g)) return { ok: false, error: "The project timeline has ended." };
+  if (g.returnedAt) return { ok: false, error: "Your teacher has already marked this project." };
+  if (!text.trim() && !link?.trim()) return { ok: false, error: "Write your submission or add a link." };
+  g.submission = { text: text.trim(), link: link?.trim() || undefined, submittedAt: new Date().toISOString(), submittedById: me.user.id, submittedByName: me.user.name };
+  write(db);
+  return { ok: true, value: true };
+}
+
+export function returnGroupWork(groupId: string, mark: number, feedback: string) {
+  const db = read();
+  const me = sessionUser(db);
+  const g = db.groups.find((x) => x.id === groupId);
+  if (!me || !g || g.kind !== "project" || g.createdBy !== me.user.id || !g.submission) return;
+  g.mark = Math.max(0, Math.min(g.maxMarks ?? 100, mark));
+  g.feedback = feedback.trim() || undefined;
+  g.returnedAt = new Date().toISOString();
+  write(db);
+}
+
+// ---------- Class spaces: class president ----------
+
+/** Space keys: "class:<year>:<class>" (class teacher + students), "students:<year>:<class>" (students only), "year:<year>". */
+export function studentsSpaceKey(yearGroup: string, className: string) { return `students:${yearGroup}:${className}`; }
+
+export function setClassPresident(yearGroup: string, className: string, studentId: string): Result<true> {
+  const db = read();
+  const me = sessionUser(db);
+  if (!me) return { ok: false, error: "Sign in first." };
+  const isCT = db.assignments.some((a) => a.kind === "class-teacher" && a.userId === me.user.id && same(a.yearGroup, yearGroup) && same(a.className, className));
+  if (!isCT && !me.user.roles.includes("admin")) return { ok: false, error: "Only this class’s teacher can appoint the class president." };
+  db.classLeads = db.classLeads.filter((l) => !(l.institutionId === me.user.institutionId && same(l.yearGroup, yearGroup) && same(l.className, className)));
+  if (studentId) {
+    const inClass = db.assignments.some((a) => a.kind === "student" && a.userId === studentId && same(a.yearGroup, yearGroup) && same(a.className, className));
+    if (!inClass) return { ok: false, error: "The class president must be a student in this class." };
+    db.classLeads.push({ id: id(), institutionId: me.user.institutionId, yearGroup, className, presidentId: studentId, appointedBy: me.user.id, appointedAt: new Date().toISOString() });
+  }
+  write(db);
+  return { ok: true, value: true };
+}
+
+/** The class president moderates their class's students-only space; the general admin can moderate any space. */
+export function deleteSpaceMessage(messageId: string) {
+  const db = read();
+  const me = sessionUser(db);
+  const m = db.messages.find((x) => x.id === messageId);
+  if (!me || !m || m.institutionId !== me.user.institutionId) return;
+  const [kind, year, cls] = m.space.split(":");
+  const isPresident = kind === "students" && db.classLeads.some((l) => l.institutionId === m.institutionId && same(l.yearGroup, year) && same(l.className, cls) && l.presidentId === me.user.id);
+  if (!isPresident && !me.user.roles.includes("admin") && m.userId !== me.user.id) return;
+  db.messages = db.messages.filter((x) => x.id !== messageId);
+  write(db);
+}
+
 // ---------- Developer tools ----------
 
 export const DEMO_PASSWORD = "demo1234";
@@ -940,10 +1270,10 @@ export function loadDemoData() {
     db.assignments = db.assignments.filter((x) => x.institutionId !== old.id);
     db.attempts = db.attempts.filter((x) => x.institutionId !== old.id);
     db.attendance = db.attendance.filter((x) => x.institutionId !== old.id);
-    for (const k of ["lessons", "tasks", "submissions", "feeItems", "payments", "incidents"] as const) (db[k] as { institutionId: string }[]) = (db[k] as { institutionId: string }[]).filter((x) => x.institutionId !== old.id);
+    for (const k of ["lessons", "tasks", "submissions", "feeItems", "payments", "incidents", "dms", "resources", "notes", "groups", "groupPosts", "classLeads"] as const) (db[k] as { institutionId: string }[]) = (db[k] as { institutionId: string }[]).filter((x) => x.institutionId !== old.id);
     db.institutions = db.institutions.filter((i) => i.id !== old.id);
   }
-  const institution: Institution = { id: id(), name: "A-set Demo Academy", currency: "₦", ...DEMO_INSTITUTION, teacherCodeActive: true, studentCodeActive: true, createdAt: new Date().toISOString() };
+  const institution: Institution = { id: id(), name: "A-set Demo Academy", currency: "₦", plan: "licensed", licenceKey: "ASET-DEMO-DEMO-DEMO", ...DEMO_INSTITUTION, teacherCodeActive: true, studentCodeActive: true, createdAt: new Date().toISOString() };
   db.institutions.push(institution);
   for (const a of DEMO_ACCOUNTS) {
     db.users = db.users.filter((u) => norm(u.email) !== norm(a.email));
@@ -1001,6 +1331,30 @@ export function loadDemoData() {
     { id: id(), institutionId: institution.id, studentId: tobi.id, feeItemId: tuition.id, amount: 100000, method: "bank-transfer", date: today, reference: "TRF-2041", status: "pending", recordedByName: "Ada Admin", createdAt: new Date().toISOString() },
     { id: id(), institutionId: institution.id, studentId: byEmail("amaka.obi@demo.aset").id, feeItemId: tuition.id, amount: 150000, method: "cash", date: today, status: "verified", recordedByName: "Ada Admin", createdAt: new Date().toISOString() },
   );
+
+  // Stage 3 sample data: a shared resource, a direct message and a study note.
+  db.resources.push({ id: id(), institutionId: institution.id, title: "Algebra revision guide", description: "Worked examples for solving linear equations. Read before Friday’s lesson.", link: "https://www.bbc.co.uk/bitesize/topics/zdbc87h", subject: "Mathematics", yearGroup: "Year 10", className: "10A", createdBy: sade.id, createdByName: sade.name, createdAt: new Date().toISOString() });
+  db.dms.push({ id: id(), institutionId: institution.id, fromId: sade.id, toId: tobi.id, text: "Hi Tobi, well done on the algebra test. Have a look at the revision guide I shared.", createdAt: new Date().toISOString() });
+  db.notes.push({ id: id(), institutionId: institution.id, userId: tobi.id, title: "Algebra tips", body: "Do the same thing to both sides.\nCheck the answer by substituting back in.", updatedAt: new Date().toISOString() });
+
+  // Groups: an active study group, an assigned project, and an archived (ended) study group.
+  const amaka = byEmail("amaka.obi@demo.aset"), bayo = byEmail("bayo.ade@demo.aset"), chioma = byEmail("chioma.eze@demo.aset");
+  const now = new Date(), inDays = (n: number) => new Date(now.getTime() + n * 86400000).toISOString();
+  const study: Group = { id: id(), institutionId: institution.id, kind: "study", title: "Algebra study circle", purpose: "Revise linear equations before the test.", memberIds: [tobi.id, amaka.id], createdBy: tobi.id, createdByName: tobi.name, creatorRole: "student", yearGroup: "Year 10", className: "10A", duration: "3d", startsAt: inDays(-1), endsAt: inDays(2) };
+  const project: Group = { id: id(), institutionId: institution.id, kind: "project", title: "Statistics survey project", purpose: "Survey 20 classmates about travel to school, then present the results as a chart with a short write-up.", memberIds: [tobi.id, bayo.id, chioma.id], createdBy: sade.id, createdByName: sade.name, creatorRole: "subject-teacher", yearGroup: "Year 10", className: "10A", subject: "Mathematics", duration: "2w", startsAt: inDays(-2), endsAt: inDays(12), maxMarks: 20 };
+  const ended: Group = { id: id(), institutionId: institution.id, kind: "study", title: "Biology revision", purpose: "Cells and organelles.", memberIds: [tobi.id, chioma.id], createdBy: chioma.id, createdByName: chioma.name, creatorRole: "student", yearGroup: "Year 10", className: "10A", duration: "24h", startsAt: inDays(-5), endsAt: inDays(-4) };
+  db.groups.push(study, project, ended);
+  const gp = (g: Group, u: User, text: string, kind: "message" | "note" = "message", ago = 0.5) => db.groupPosts.push({ id: id(), institutionId: institution.id, groupId: g.id, kind, userId: u.id, userName: u.name, text, createdAt: inDays(-ago) });
+  gp(study, tobi, "Shall we start with questions 1–5 tonight?", "message", 0.6);
+  gp(study, amaka, "Yes! I'll do 1–3, you do 4–5.", "message", 0.5);
+  gp(project, sade, "Remember: at least 20 responses, and label your chart axes.", "note", 1.5);
+  gp(project, bayo, "I made the survey questions, check the note.", "message", 1);
+  gp(project, bayo, "Q1: How do you get to school? Q2: How long does it take?", "note", 1);
+  gp(ended, chioma, "Mitochondria = powerhouse of the cell!", "note", 4.5);
+
+  // 10A's class president moderates the students-only space.
+  db.classLeads.push({ id: id(), institutionId: institution.id, yearGroup: "Year 10", className: "10A", presidentId: amaka.id, appointedBy: chidi.id, appointedAt: new Date().toISOString() });
+  db.messages.push({ id: id(), institutionId: institution.id, space: studentsSpaceKey("Year 10", "10A"), userId: amaka.id, userName: amaka.name, text: "Welcome to the 10A students space! Keep it friendly 🙂", createdAt: inDays(-1) });
 
   // Last few school days of attendance for 10A.
   const ids10A = db.assignments.filter((a) => a.kind === "student" && a.institutionId === institution.id && a.className === "10A").map((a) => a.userId);

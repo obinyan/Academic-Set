@@ -34,7 +34,7 @@ export default function CreateAccountForm() {
     if (get("password") !== get("confirm")) return setError("The two passwords don't match.");
 
     const result = kind === "admin"
-      ? signUpAdmin({ institutionName: get("institutionName"), name: get("name"), email: get("email"), password: get("password") })
+      ? signUpAdmin({ institutionName: get("institutionName"), name: get("name"), email: get("email"), password: get("password"), licenceKey: get("licenceKey") })
       : signUpWithCode({ kind: kind === "student" ? "student" : teacherKind!, institutionCode: get("institution"), accessCode: get("accessCode"), name: get("name"), email: get("email"), password: get("password") });
     if (!result.ok) return setError(result.error);
     router.push(ROLE_HOME[result.value.roles[0]]);
@@ -84,6 +84,8 @@ export default function CreateAccountForm() {
       <label>Password<span className="auth-input"><LockKeyhole /><input name="password" type={show ? "text" : "password"} placeholder="At least 8 characters" minLength={8} autoComplete="new-password" required /><button type="button" className="show-password" onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"}>{show ? <EyeOff /> : <Eye />}</button></span></label>
       <label>Confirm password<span className="auth-input"><KeyRound /><input name="confirm" type={show ? "text" : "password"} placeholder="Enter it again" minLength={8} autoComplete="new-password" required /></span></label>
     </div>
+    {kind === "admin" && <label>Licence key (optional)<span className="auth-input"><KeyRound /><input name="licenceKey" placeholder="Larger institutions: ASET-XXXX-XXXX-XXXX" /></span></label>}
+    {kind === "admin" && <p className="access-hint">No key? You’ll start on the Standard plan and can add a key later in Settings.</p>}
     {kind !== "admin" && <p className="access-hint">Your institution admin shares the institution code and access code.</p>}
     <label className="remember terms-check"><input type="checkbox" required /> I agree to the Terms of Use and Privacy Policy.</label>
     <button className="auth-submit" type="submit">{kind === "admin" ? "Create institution" : "Create account"} <span>→</span></button>

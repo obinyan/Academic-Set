@@ -2,7 +2,7 @@
 
 > **Living document.** Every change to how A-set works — new features, rule changes, bugs found and fixed — is recorded here. It is the reference for how the product behaves today and the blueprint for building the backend.
 >
-> Location: `docs/A-SET-PRODUCT-GUIDE.md` · Last updated: **9 Dec 2026** (Stage 2 complete, corrections applied)
+> Location: `docs/A-SET-PRODUCT-GUIDE.md` · Last updated: **9 Dec 2026** (students-only class spaces, year-wide group projects)
 
 ---
 
@@ -30,7 +30,7 @@ A-set is a **learning platform for educational institutions** — from a small l
 - **Public website** — homepage, How it works, Contact & Help, Privacy/Terms/Accessibility.
 - **Platform** — sign-up/sign-in and six role workspaces under `/platform/...`.
 
-**Institution sizes (planned, not built):** for now anyone can sign up as an admin and create an institution. Later, larger institutions get a **licence key** that unlocks extra features (e.g. year admins and exam board); smaller institutions sign up normally with fewer features and the admin covers those duties.
+**Plans (built in Stage 3):** anyone can sign up as an admin and create an institution on the **Standard** plan (smaller institutions — the general admin covers year-group and exam duties). Larger institutions get a **licence key** from A-set that moves them to the **Licensed** plan, unlocking year admins, the exam board, formal exams and live exam monitoring. See §5.12.
 
 Tech: Next.js 16 (App Router, Turbopack), React 19, TypeScript, plain CSS, `lucide-react` icons, pnpm workspace. Deployed on Vercel (Root Directory `apps/website`).
 
@@ -149,6 +149,71 @@ Tech: Next.js 16 (App Router, Turbopack), React 19, TypeScript, plain CSS, `luci
 3. Exam board → **Incidents** → **Review** → optional note → **Resolve** (all incidents). The subject teacher who set a school test also sees and can resolve its incidents (Results page). Open incidents are counted on the exam board overview.
 4. Limitation until the backend: progress only syncs within one browser; cross-device real-time comes with the backend.
 
+### 5.9 Reports (Stage 3)
+Every report can be **printed** (opens a clean print window with the institution name and date) or **downloaded as CSV** (opens in Excel or Google Sheets). Official reports use **published** results only; mocks are never included.
+
+| Who | Reports |
+|---|---|
+| General admin | Attendance (any date range, every student), Assessment summary (every school test & confirmed exam: submissions, average, A–F spread, published?), Results (per student per subject), Student report card (any student), Staff, Finance (with totals) |
+| Year admin | Year attendance, Year results, Report card (students in the selected year) |
+| Exam board | Exam summary, Exam results, Incidents |
+| Class teacher | Class attendance, Class results, Report card (their class) |
+| Subject teacher | Results report for tests they set (Results page) |
+| Student | Their own report card (Results page) |
+
+**Report card:** class, overall average and grade, attendance %, and per subject the assessments, average and grade.
+
+### 5.10 Direct messages (Stage 3)
+One-to-one conversations, separate from the group Spaces. **Who can message whom:**
+- Staff ↔ any staff member.
+- General admin ↔ anyone.
+- Teachers ↔ students they teach (class teacher of their class, or subject teacher of one of their classes); students ↔ those teachers.
+- **Students cannot privately message other students** (they use the student space).
+
+Messages page: conversation list with unread counts, **New message** (only shows people you're allowed to message), thread with "Read" receipts. Unread messages also appear in the notification bell. Staff Messages pages also include the Staff room.
+
+### 5.11 Resources & study notes (Stage 3)
+- Teachers → **Resources** → **Share a resource** with a class they teach (subject teachers: assigned class/subject; class teachers: their class): title, description, optional link. File uploads come with the backend.
+- Students → **Resources**: materials shared with their class, plus **My study notes** (create, edit, delete — private to the student). The student home shows recent notes and shared materials (replacing the old "Group projects" placeholder).
+
+### 5.13 Spaces: class and year chat rooms
+Each student has three spaces:
+- **Class space** — one per class, shared by the **class teacher and the students** in that class (`class:<year>:<class>`).
+- **Students' space** — one per class for **students only** (`students:<year>:<class>`). Teachers can't see it. It is moderated by the **class president**, a student appointed by the class teacher (My class → Class president), who can remove messages; their messages show a "Class president" badge. The **general admin** can review and remove messages in any class's students' space (Students → Students' spaces (oversight)).
+- **Year space** — one per year group for its students (`year:<year>`). The year admin can **monitor** it (view only) from their Spaces page.
+- Staff spaces: Staff room (all staff), Year team (year admin), Exam team (exam board), Teachers' space (subject teachers).
+- Spaces follow the community guidelines and are monitored by the institution.
+
+### 5.14 Groups: group study & group projects
+Private group pages with a **timeline**. When the timeline ends the page **locks automatically and moves to the archive**: members can still read it, nobody can post or submit, and it is **never deleted**.
+
+| | Group study | Group project |
+|---|---|---|
+| Who creates | **Any student** (no permission needed) | **A teacher** who teaches in that year (subject teacher for a subject they teach there; class teacher of a class in that year) |
+| Members | The creator plus at least one classmate from **their year** (minimum 2 students) | At least 2 students **from the same year** — they can be in different classes |
+| Timeline | 24 hours, 3 days, 1 week, 2 weeks, 1 month, or full session | Same options |
+| Page | Discussion (chat) + Shared notes board | Brief + Discussion + Shared notes + **Group submission** (any member submits for the group; resubmit until marked) → teacher marks with feedback |
+| Who can see it | Members only (+ general admin for oversight) | Members + the teacher who set it (+ general admin for oversight) |
+
+- **Full session** ends on the institution's session end date (Settings → "Session ends on"; default 31 July).
+- Students: sidebar → **Groups** (Active and Archive), and "Group study & projects" on their home page. Teachers: sidebar → **Group projects**. General admin: Students → **Groups (oversight)** to open any group read-only. Year admins and the exam board can't open groups.
+- Group pages show a notice that groups follow the community guidelines and may be reviewed.
+
+### 5.12 Plans & licence keys (Stage 3)
+| Feature | Standard | Licensed |
+|---|---|---|
+| General admin, subject teachers, class teachers, students | ✓ | ✓ |
+| Mocks, school tests, marking, results, attendance, timetables, classwork, resources, messages, finance records, reports | ✓ | ✓ |
+| Year admins | — | ✓ |
+| Exam board (formal exams, approvals, exam results) | — | ✓ |
+| Live exam monitoring | — | ✓ |
+
+- New admins start on **Standard**, or enter a **licence key** at sign-up (optional field) to start **Licensed**.
+- Admin → **Settings → Plan & licence**: current plan, feature table, **Apply key** to upgrade.
+- On Standard, "Create staff account" (year admins/exam board) shows a lock explaining the Licensed plan; creating exams is blocked.
+- **Licence keys** look like `ASET-XXXX-XXXX-XXXX`, are issued by A-set, and can be used by one institution. Until A-set has an owner console, keys are issued on the developer page `/dev`.
+- Institutions created before plans existed are treated as Licensed. The demo institution is Licensed.
+
 ---
 
 ## 6. Pages and routes
@@ -163,12 +228,14 @@ Tech: Next.js 16 (App Router, Turbopack), React 19, TypeScript, plain CSS, `luci
 |---|---|
 | General admin (`admin`) | students, staff, years-classes, academics, attendance, finance, assessments, reports, messages, settings, profile |
 | Year admin (`year-admin`) | students, staff, attendance, academics, assessments, calendar, messages, reports, spaces, profile |
-| Exam board (`exam-board`) | calendar, papers, school-tests, candidates, live, incidents, results, reports, spaces, profile |
-| Class teacher (`class-teacher`) | my-class, attendance, classwork, spaces, assessments, messages, reports, profile |
-| Subject teacher (`subject-teacher`) | subjects, classes, timetable, classwork, assessments, results, messages, spaces, profile |
-| Student (`student`) | timetable, subjects, assignments, assessments, results, resources, spaces, messages, fees, profile, help |
+| Exam board (`exam-board`) | calendar, papers, school-tests, candidates, live, incidents, results, reports, messages, spaces, profile |
+| Class teacher (`class-teacher`) | my-class, attendance, classwork, groups, spaces, assessments, resources, messages, reports, profile |
+| Subject teacher (`subject-teacher`) | subjects, classes, timetable, classwork, groups, assessments, results, resources, messages, spaces, profile |
+| Student (`student`) | timetable, subjects, assignments, assessments, results, resources, spaces, groups, messages, fees, profile, help |
 
 **One page for every test:** `/platform/assessment?id=<id>&mode=questions|marking|take|result` — shown inside the signed-in person's own workspace.
+
+**One page for every group:** `/platform/group?id=<id>`.
 
 **Developer only:** `/dev`.
 
@@ -203,6 +270,12 @@ apps/website/
         classwork-tools.tsx       set work, submit, mark & return
         finance-tools.tsx         fees, balances, payments, verification, student fees
         live-tools.tsx            live exam monitoring, incidents
+        report-tools.tsx          reports, report cards, print & CSV
+        message-tools.tsx         direct messages
+        resource-tools.tsx        shared resources, study notes
+        plan-tools.tsx            plans, licence keys, feature locks
+        group-tools.tsx           group study, group projects, class & year spaces
+      group/                      the group page
         dev-navigator.tsx         floating DEV button
   lib/
     demo-store.ts                 ★ TEMPORARY data layer (browser localStorage) — every rule above lives here
@@ -239,6 +312,15 @@ Mirrors `lib/demo-store.ts`. Every record belongs to an `institutionId` (multi-t
 | **Payment** (record only) | id, institutionId, studentId, feeItemId, amount, method (cash/bank-transfer/mobile-transfer/cheque/card/other), date, reference?, status (verified/pending), recordedByName, createdAt | A record of money paid outside A-set. Transfers and cheques start pending |
 | **Incident** | id, assessmentId, attemptId, studentId, studentName, type (focus-lost/offline/reconnected/time-up), at, status (open/resolved), note?, resolvedByName? | Exams and school tests (never mocks) |
 | Institution.**currency** | symbol, default ₦ | |
+| Institution.**plan**, **licenceKey** | standard / licensed; the key used | Missing plan = licensed (older institutions) |
+| **LicenceKey** | key, label, createdAt, usedBy (institutionId)?, usedAt? | Global (A-set side), single use |
+| **DirectMessage** | id, institutionId, fromId, toId, text, createdAt, readAt? | Rules in canMessage() |
+| **Resource** | id, institutionId, title, description, link?, subject, yearGroup, className?, createdBy, createdByName, createdAt | Backend: file attachments |
+| **StudyNote** | id, institutionId, userId, title, body, updatedAt | Private to its owner |
+| **Group** | id, institutionId, kind (study/project), title, purpose, memberIds[], createdBy, createdByName, creatorRole, yearGroup, className?, subject?, duration, startsAt, endsAt, maxMarks?, submission?{text, link?, submittedAt, submittedById, submittedByName}, mark?, feedback?, returnedAt? | Active while now < endsAt, then archived read-only; never deleted. Backend: lock enforced on the server |
+| **GroupPost** | id, groupId, kind (message/note), userId, userName, text, createdAt | |
+| Institution.**sessionEnd** | date | "Full session" groups end here |
+| **ClassLead** | id, institutionId, yearGroup, className, presidentId, appointedBy, appointedAt | One class president per class; moderates the students' space |
 
 ---
 
@@ -254,7 +336,8 @@ To be built after all front-end stages are complete and tested.
 - **Files:** uploads for classwork submissions and resources (object storage).
 - **Payments: none.** A-set will **not** integrate a payment gateway or hold card/bank details (privacy & security decision). It stores payment *records* only; possible later additions are printable receipts and statements.
 - **Email:** contact/demo forms, password reset, result notifications.
-- **Licensing:** institution plan + licence key unlocking large-institution features.
+- **Licensing:** an A-set owner console to issue/revoke licence keys and manage institutions' plans; enforce plan features on the server.
+- **Messaging privacy:** enforce canMessage() on the server; consider safeguarding (admin oversight of student ↔ teacher messages) before launch.
 - **Route protection:** move the access gate from the browser to Next.js middleware once real sessions exist.
 
 ---
@@ -272,13 +355,14 @@ To be built after all front-end stages are complete and tested.
 
 ## 11. Feature status and roadmap
 
-**Built (front end, sample data):** website pages; role-based sign-up/sign-in with access codes; staff account creation; year access grants; class/subject teacher switch; all six workspaces and every sidebar page; mocks, school tests, exams and exam approval; years, classes, subjects; spaces (group chat); notifications; profile & password; admin password reset; forgot password guidance; placing people; question builder; test player with timer; auto + manual marking; publishing results; student results; attendance register, charts and rates; **timetables; classwork & assignments; finance (fees, payments, verification, student fees); live exam monitoring and incidents.**
+**Built (front end, sample data) — all three stages complete:** website pages; role-based sign-up/sign-in with access codes; staff account creation; year access grants; class/subject teacher switch; all six workspaces and every sidebar page; mocks, school tests, exams and exam approval; years, classes, subjects; spaces (group chat); notifications; profile & password; admin password reset; forgot password guidance; placing people; question builder; test player with timer; auto + manual marking; publishing results; student results; attendance register, charts and rates; **timetables; classwork & assignments; finance (fees, payments, verification, student fees); live exam monitoring and incidents; **reports & report cards (print + CSV); direct messages; resources & study notes; Standard/Licensed plans with licence keys.**
 
 **Front-end build plan (three stages, each pushed and tested):**
 - **Stage 1 — done (9 Dec 2026):** taking a test · marking and results · attendance · placing people
 - **Stage 2 — done (9 Dec 2026):** timetables · classwork & assignments · finance · live exam monitoring & incidents
-- **Stage 3 — next:** reports · direct messages · resources · licence keys & feature tiers
-- **Then:** backend (§9).
+- **Stage 3 — done (9 Dec 2026):** reports · direct messages · resources · licence keys & feature tiers
+- **Added after Stage 3 (9 Dec 2026):** group study & group projects; spaces scoped per class and per year
+- **Next:** full test pass by the owner, then the backend (§9).
 
 **Still shown as empty / not working until later:** search bars, contact/demo form sending, legal page text, "This week" dropdowns on charts, file uploads, cross-device live updates.
 
@@ -287,6 +371,25 @@ To be built after all front-end stages are complete and tested.
 ## 12. Change log: decisions, bugs and fixes
 
 Newest first.
+
+### 9 Dec 2026 — Students' spaces and year-wide group projects
+- **Added** a students-only space per class (no teachers), moderated by a **class president** the class teacher appoints; the president can remove messages; the general admin can review/remove (Students → Students' spaces (oversight)). Students now have Class space, Students' space and Year space; the student home shows Class space and Students' space.
+- **Changed:** group project members can come from **any class in the same year** (not only one class). Teachers choose a year (and subject) when assigning. Projects with mixed classes show "Year 10 (mixed classes)".
+- **Confirmed:** study group members from the creator's year; only the general admin and the project's teacher (besides members) can look inside groups; legacy institutions count as Licensed.
+
+### 9 Dec 2026 — Groups, and spaces per class/year
+- **Added** group study (any student, ≥2 students from their year) and group projects (assigned by teachers to ≥2 students in a class), each with a timeline (24h, 3 days, 1 week, 2 weeks, 1 month, full session), a private page (discussion, shared notes, project brief and group submission), **automatic lock and archive** when the timeline ends, and **no deletion** (see §5.14). New sidebar items: Groups (students), Group projects (teachers); admin oversight on Students; session end date in Settings. The student home's group card is back ("Group study & projects").
+- **Bug fixed (privacy):** every class shared **one** class space and every student shared **one** student space. Spaces are now one per class (class teacher + its students) and one per year (its students; year admin can monitor). Messages posted before this fix stay in the old shared space and no longer appear.
+- **Confirmed:** students can't privately message students; licence keys single-use; reports use published results only.
+- **Decision (assumption, confirm):** study group members must be from the creator's year; group projects must be from one class; general admin can view any group, the project's teacher can view their project; year admins and exam board can't open groups.
+- **Resolved:** institutions created before plans existed count as Licensed (kept as built).
+
+### 9 Dec 2026 — Stage 3 features
+- **Added** reports & report cards, direct messages, resources & study notes, Standard/Licensed plans with licence keys (see §5.9–5.12). New sidebar items: Resources (class & subject teachers), Messages (exam board). Student home: "Group projects" placeholder replaced by teachers' shared resources; study notes now real.
+- **Decisions (to confirm):** messaging rules (students can't privately message students); Standard = admin + teachers + students, Licensed adds year admins, exam board, exams and live exam monitoring; licence keys single-use; older institutions treated as Licensed; reports use published results only.
+- **Bug fixed:** printing a report printed a blank page (panels' `backdrop-filter` broke the print positioning). Reports now print from their own clean window.
+- **Bug fixed:** report pages rebuilt themselves on load (React hydration mismatch) because the "Generated at" time differed between server and browser.
+- **Fixed:** lock message grammar ("…is part of" → "Licensed plan only").
 
 ### 9 Dec 2026 — Corrections after Stage 2
 - **Decision:** payments are **never made through A-set** — only recorded. Wording changed throughout ("Record a payment", "Payment records", student note). Added **mobile transfer** and **cheque** methods; transfers and cheques are pending until verified. Backend plan no longer includes a payment gateway.

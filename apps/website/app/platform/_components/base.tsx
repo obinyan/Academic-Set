@@ -9,7 +9,7 @@ import { useSession } from "./session";
 /** The signed-in user's institution data (tests, years, subjects, messages, placements, attempts, attendance). */
 export function useContent() {
   const session = useSession();
-  const content = session.institution ? institutionContent(session.institution.id) : { assessments: [], years: [], subjects: [], messages: [], assignments: [], attempts: [], attendance: [], lessons: [], tasks: [], submissions: [], feeItems: [], payments: [], incidents: [] };
+  const content = session.institution ? institutionContent(session.institution.id) : { assessments: [], years: [], subjects: [], messages: [], assignments: [], attempts: [], attendance: [], lessons: [], tasks: [], submissions: [], feeItems: [], payments: [], incidents: [], dms: [], resources: [], notes: [], groups: [], groupPosts: [], classLeads: [] };
   return { ...session, ...content };
 }
 

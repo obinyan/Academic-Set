@@ -16,6 +16,11 @@ import { TimetableEditor, TimetableView } from "./timetable-tools";
 import { DueWorkCount, MyAssignments, NewTaskButton, TeacherTasks, WorkToReturnCount } from "./classwork-tools";
 import { FeeItemsTool, FinanceValue, MyFees, PaymentsTable, StudentBalances } from "./finance-tools";
 import { IncidentsTable, LiveExams, LiveValue } from "./live-tools";
+import { AssessmentSummaryReport, AttendanceReport, FinanceReport, IncidentsReport, ReportCard, ResultsReport, StaffReport } from "./report-tools";
+import { DirectMessages } from "./message-tools";
+import { ClassResources, MySharedResources, ShareResourceButton, StudyNotes } from "./resource-tools";
+import { PlanSettings } from "./plan-tools";
+import { ActiveGroupCount, AssignProjectButton, ClassPresidentPicker, ClassSpace, GroupList, GroupsOversight, StartStudyGroupButton, StudentSpacesOversight, StudentsSpace, TeacherProjects, YearSpace, YearSpaceMonitor } from "./group-tools";
 
 export type NavDef = { label: string; icon: LucideIcon; slug?: string; tag?: string };
 export type Block = { title: string; sub?: string; icon: LucideIcon; wide?: boolean; action?: ReactNode; body: ReactNode };
@@ -23,7 +28,6 @@ export type Section = { title: string; subtitle: string; metrics?: { icon: Lucid
 export type Workspace = { label: string; nav: NavDef[]; sections: Record<string, Section> };
 
 const empty = (text: string) => <EmptyState>{text}</EmptyState>;
-const reports = (kinds: string[]): Block[] => kinds.map((k) => ({ title: k, icon: BarChart3, body: empty("No reports generated yet.") }));
 const profile: Section = { title: "Profile & password", subtitle: "Your account details", blocks: [{ title: "Your account", icon: UserRound, wide: true, body: <ProfileSettings /> }] };
 
 export const WORKSPACES: Record<Role, Workspace> = {
@@ -48,7 +52,7 @@ export const WORKSPACES: Record<Role, Workspace> = {
         title: "Students", subtitle: "Everyone who joined with your student access code",
         metrics: [{ icon: UsersRound, label: "Students", value: <Count of="students" /> }, { icon: Layers3, label: "Classes", value: <Count of="classes" /> }],
         headerAction: <a className="header-btn" href="/platform/admin#access-codes"><KeyRound /> Student access code</a>,
-        blocks: [{ title: "All students", icon: UsersRound, wide: true, body: <PeopleList filter="students" manage empty="No students yet. Share your student access code so they can sign up." /> }],
+        blocks: [{ title: "All students", icon: UsersRound, wide: true, body: <PeopleList filter="students" manage empty="No students yet. Share your student access code so they can sign up." /> }, { title: "Groups (oversight)", sub: "Study groups and group projects. You can open any group to review it.", icon: ShieldCheck, wide: true, body: <GroupsOversight /> }, { title: "Students’ spaces (oversight)", sub: "Each class’s students-only space. You can review and remove messages.", icon: ShieldCheck, wide: true, body: <StudentSpacesOversight /> }],
       },
       staff: {
         title: "Staff", subtitle: "Teachers, year admins and exam board members",
@@ -92,11 +96,22 @@ export const WORKSPACES: Record<Role, Workspace> = {
         blocks: [{ title: "Tests & exams", icon: ClipboardCheck, wide: true, body: <AssessmentTable view="all" empty="No school tests or exams yet." /> }, { title: "Results", sub: "Submissions, averages and whether results are published", icon: BarChart3, wide: true, body: <ResultsSummary scope="all" /> }],
         note: "Subject teachers create school tests (graded or non-graded). The exam board creates and approves exams. Mock tests are private practice and aren’t listed here.",
       },
-      reports: { title: "Reports", subtitle: "Institution reports", blocks: reports(["Attendance report", "Results report", "Staff report", "Finance report"]) },
-      messages: { title: "Messages", subtitle: "Talk with your staff", blocks: [{ title: "Staff room", sub: "All staff can read and post here", icon: MessageSquare, wide: true, body: <SpaceChat space="staff-room" /> }] },
+      reports: {
+        title: "Reports", subtitle: "Print or download any report (CSV opens in Excel or Google Sheets)",
+        blocks: [
+          { title: "Attendance report", icon: CalendarCheck, wide: true, body: <AttendanceReport scope="institution" /> },
+          { title: "Assessment summary", sub: "Every school test and confirmed exam", icon: ClipboardCheck, wide: true, body: <AssessmentSummaryReport scope="all" /> },
+          { title: "Results report", sub: "Published results, averaged per student and subject", icon: BarChart3, wide: true, body: <ResultsReport scope="institution" /> },
+          { title: "Student report card", icon: FileText, wide: true, body: <ReportCard pick="institution" /> },
+          { title: "Staff report", icon: ShieldCheck, wide: true, body: <StaffReport /> },
+          { title: "Finance report", icon: Wallet, wide: true, body: <FinanceReport /> },
+        ],
+      },
+      messages: { title: "Messages", subtitle: "Direct messages and the staff room", blocks: [{ title: "Direct messages", sub: "One-to-one conversations", icon: MessageSquare, wide: true, body: <DirectMessages /> }, { title: "Staff room", sub: "All staff can read and post here", icon: MessageCircle, wide: true, body: <SpaceChat space="staff-room" /> }] },
       settings: {
         title: "Settings", subtitle: "Institution and account settings",
         blocks: [
+          { title: "Plan & licence", sub: "Standard or Licensed", icon: KeyRound, wide: true, body: <PlanSettings /> },
           { title: "Institution", icon: Settings2, body: <InstitutionSettings /> },
           { title: "Access codes", icon: KeyRound, body: <><p className="muted-text">Copy, replace or turn off your teacher and student access codes.</p><a className="soft-button" href="/platform/admin#access-codes">Manage access codes</a></> },
           { title: "Your account", icon: UserRound, wide: true, body: <ProfileSettings /> },
@@ -133,9 +148,9 @@ export const WORKSPACES: Record<Role, Workspace> = {
         note: "You can follow every test and exam in your year. Subject teachers set school tests; the exam board sets exams.",
       },
       calendar: { title: "Calendar", subtitle: "Upcoming tests and exams in your year", blocks: [{ title: "Upcoming", icon: CalendarDays, wide: true, body: <UpcomingList view="year" limit={20} empty="Nothing coming up." /> }] },
-      messages: { title: "Messages", subtitle: "Talk with staff", blocks: [{ title: "Staff room", icon: MessageCircle, wide: true, body: <SpaceChat space="staff-room" /> }] },
-      reports: { title: "Reports", subtitle: "Year reports", blocks: reports(["Year attendance report", "Year results report"]) },
-      spaces: { title: "Spaces", subtitle: "Your year team", blocks: [{ title: "Year team space", icon: Layers3, wide: true, body: <SpaceChat space="year-team" /> }] },
+      messages: { title: "Messages", subtitle: "Direct messages and the staff room", blocks: [{ title: "Direct messages", sub: "One-to-one conversations", icon: MessageSquare, wide: true, body: <DirectMessages /> }, { title: "Staff room", sub: "All staff can read and post here", icon: MessageCircle, wide: true, body: <SpaceChat space="staff-room" /> }] },
+      reports: { title: "Reports", subtitle: "Reports for your selected year", blocks: [{ title: "Year attendance report", icon: CalendarCheck, wide: true, body: <AttendanceReport scope="year" /> }, { title: "Year results report", icon: BarChart3, wide: true, body: <ResultsReport scope="year" /> }, { title: "Student report card", icon: FileText, wide: true, body: <ReportCard pick="year" /> }] },
+      spaces: { title: "Spaces", subtitle: "Your year team, and your year’s student space", blocks: [{ title: "Year team space", sub: "Staff working with your year", icon: Layers3, wide: true, body: <SpaceChat space="year-team" /> }, { title: "Year student space", sub: "Students in your selected year talk here; you can monitor it", icon: ShieldCheck, wide: true, body: <YearSpaceMonitor /> }] },
       profile,
     },
   },
@@ -153,6 +168,7 @@ export const WORKSPACES: Record<Role, Workspace> = {
       { label: "Incidents", icon: AlertTriangle, slug: "incidents" },
       { label: "Marking & results", icon: BarChart3, slug: "results" },
       { label: "Reports", icon: FileText, slug: "reports" },
+      { label: "Messages", icon: MessageSquare, slug: "messages" },
       { label: "Spaces", icon: MessageCircle, slug: "spaces", tag: "STAFF" },
     ],
     sections: {
@@ -185,7 +201,8 @@ export const WORKSPACES: Record<Role, Workspace> = {
         ],
         note: "Students only see a graded result after the exam board publishes it.",
       },
-      reports: { title: "Reports", subtitle: "Examination reports", blocks: reports(["Exam results report", "Incidents report"]) },
+      reports: { title: "Reports", subtitle: "Examination reports", blocks: [{ title: "Exam summary", sub: "Confirmed exams: submissions, averages, grade spread", icon: ClipboardCheck, wide: true, body: <AssessmentSummaryReport scope="exams" /> }, { title: "Exam results", sub: "Published exam results per student and subject", icon: BarChart3, wide: true, body: <ResultsReport scope="exams" /> }, { title: "Incidents report", icon: AlertTriangle, wide: true, body: <IncidentsReport /> }] },
+      messages: { title: "Messages", subtitle: "Direct messages", blocks: [{ title: "Direct messages", sub: "One-to-one conversations", icon: MessageSquare, wide: true, body: <DirectMessages /> }] },
       spaces: { title: "Spaces", subtitle: "Exam team (staff only)", blocks: [{ title: "Exam team", icon: MessageCircle, wide: true, body: <SpaceChat space="exam-team" /> }] },
       profile,
     },
@@ -199,20 +216,24 @@ export const WORKSPACES: Record<Role, Workspace> = {
       { label: "My class", icon: UsersRound, slug: "my-class" },
       { label: "Attendance", icon: CalendarDays, slug: "attendance" },
       { label: "Classwork", icon: BookOpen, slug: "classwork" },
+      { label: "Group projects", icon: UsersRound, slug: "groups" },
       { label: "Spaces", icon: MessageCircle, slug: "spaces" },
       { label: "Assessments", icon: SquareCheck, slug: "assessments" },
+      { label: "Resources", icon: FolderOpen, slug: "resources" },
       { label: "Messages", icon: BellRing, slug: "messages" },
       { label: "Reports", icon: BarChart3, slug: "reports" },
     ],
     sections: {
-      "my-class": { title: "My class", subtitle: "Students and timetable for your class", blocks: [{ title: "Class roster", icon: UsersRound, wide: true, body: <MyClassRoster /> }, { title: "Class timetable", icon: CalendarDays, wide: true, body: <TimetableView scope="my-class" /> }] },
+      "my-class": { title: "My class", subtitle: "Students and timetable for your class", blocks: [{ title: "Class roster", icon: UsersRound, wide: true, body: <MyClassRoster /> }, { title: "Class president", sub: "Moderates the students-only space", icon: ShieldCheck, wide: true, body: <ClassPresidentPicker /> }, { title: "Class timetable", icon: CalendarDays, wide: true, body: <TimetableView scope="my-class" /> }] },
       attendance: {
         title: "Attendance", subtitle: "Your class register",
         metrics: [{ icon: CalendarCheck, label: "Present today", value: <AttendanceValue of="class-today" /> }, { icon: BarChart3, label: "Last 5 school days", value: <AttendanceValue of="class-week" /> }],
         blocks: [{ title: "Take the register", icon: CalendarCheck, wide: true, body: <Register /> }, { title: "Last 5 school days", icon: CalendarDays, body: <AttendanceChart scope="class" /> }, { title: "Follow-ups", sub: "Absent 2+ days", icon: AlertTriangle, body: <AttendanceFollowUps /> }],
       },
       classwork: { title: "Classwork", subtitle: "Set work for your class, then mark and return it", headerAction: <NewTaskButton />, metrics: [{ icon: ClipboardCheck, label: "Submissions to return", value: <WorkToReturnCount /> }], blocks: [{ title: "Classwork you’ve set", icon: BookOpen, wide: true, body: <TeacherTasks /> }] },
-      spaces: { title: "Spaces", subtitle: "Talk with your class", blocks: [{ title: "Class space", icon: MessageCircle, wide: true, body: <SpaceChat space="class-space" /> }] },
+      spaces: { title: "Spaces", subtitle: "Talk with your class", blocks: [{ title: "Class space", sub: "You and the students in your class", icon: MessageCircle, wide: true, body: <ClassSpace as="teacher" /> }], note: "Your students also have a students-only space that teachers can’t see. Appoint a class president to moderate it under My class." },
+      groups: { title: "Group projects", subtitle: "Assign projects to groups of students and mark their submissions", headerAction: <AssignProjectButton />, blocks: [{ title: "Projects you’ve assigned", sub: "Each group gets a private page that locks when its timeline ends", icon: UsersRound, wide: true, body: <TeacherProjects /> }] },
+
       assessments: {
         title: "Assessments", subtitle: "Mock tests you create, and upcoming tests and exams", headerAction: <CreateAssessmentButton kind="mock" label="Create class mock" />,
         blocks: [
@@ -222,8 +243,9 @@ export const WORKSPACES: Record<Role, Workspace> = {
         ],
         note: "Class teachers create mock tests. School tests come from subject teachers, and exams from the exam board.",
       },
-      messages: { title: "Messages", subtitle: "Talk with staff", blocks: [{ title: "Staff room", icon: BellRing, wide: true, body: <SpaceChat space="staff-room" /> }] },
-      reports: { title: "Reports", subtitle: "Class reports", blocks: reports(["Class attendance report", "Class results report"]) },
+      messages: { title: "Messages", subtitle: "Direct messages and the staff room", blocks: [{ title: "Direct messages", sub: "One-to-one conversations", icon: MessageSquare, wide: true, body: <DirectMessages /> }, { title: "Staff room", sub: "All staff can read and post here", icon: MessageCircle, wide: true, body: <SpaceChat space="staff-room" /> }] },
+      resources: { title: "Resources", subtitle: "Materials you share with your class", headerAction: <ShareResourceButton />, blocks: [{ title: "Shared by you", icon: FolderOpen, wide: true, body: <MySharedResources /> }] },
+      reports: { title: "Reports", subtitle: "Class reports", blocks: [{ title: "Class attendance report", icon: CalendarCheck, wide: true, body: <AttendanceReport scope="class" /> }, { title: "Class results report", icon: BarChart3, wide: true, body: <ResultsReport scope="class" /> }, { title: "Student report card", icon: FileText, wide: true, body: <ReportCard pick="class" /> }] },
       profile,
     },
   },
@@ -237,8 +259,10 @@ export const WORKSPACES: Record<Role, Workspace> = {
       { label: "My classes", icon: UsersRound, slug: "classes" },
       { label: "Timetable", icon: CalendarDays, slug: "timetable" },
       { label: "Classwork", icon: BookOpen, slug: "classwork" },
+      { label: "Group projects", icon: UsersRound, slug: "groups" },
       { label: "Assessments", icon: ClipboardCheck, slug: "assessments" },
       { label: "Results", icon: BarChart3, slug: "results" },
+      { label: "Resources", icon: FolderOpen, slug: "resources" },
       { label: "Messages", icon: BellRing, slug: "messages" },
       { label: "Spaces", icon: MessageCircle, slug: "spaces" },
     ],
@@ -253,8 +277,10 @@ export const WORKSPACES: Record<Role, Workspace> = {
         blocks: [{ title: "Created by you", icon: ClipboardCheck, wide: true, body: <AssessmentTable view="mine" empty="You haven’t created any tests yet." /> }],
         note: "School tests are marked graded or non-graded and filed with the exam board, year admin and school admin. Exams are set by the exam board.",
       },
-      results: { title: "Results", subtitle: "Mark and publish results for tests you set", metrics: [{ icon: ClipboardCheck, label: "Answers to mark", value: <ToMarkCount /> }], blocks: [{ title: "Your tests", icon: BarChart3, wide: true, body: <ResultsSummary scope="mine" /> }, { title: "Incidents during your school tests", sub: "Leaving the test screen, going offline, time running out", icon: AlertTriangle, wide: true, body: <IncidentsTable mine /> }] },
-      messages: { title: "Messages", subtitle: "Talk with staff", blocks: [{ title: "Staff room", icon: BellRing, wide: true, body: <SpaceChat space="staff-room" /> }] },
+      results: { title: "Results", subtitle: "Mark and publish results for tests you set", metrics: [{ icon: ClipboardCheck, label: "Answers to mark", value: <ToMarkCount /> }], blocks: [{ title: "Your tests", icon: BarChart3, wide: true, body: <ResultsSummary scope="mine" /> }, { title: "Results report", sub: "Your published results per student and subject", icon: FileText, wide: true, body: <ResultsReport scope="mine" /> }, { title: "Incidents during your school tests", sub: "Leaving the test screen, going offline, time running out", icon: AlertTriangle, wide: true, body: <IncidentsTable mine /> }] },
+      messages: { title: "Messages", subtitle: "Direct messages and the staff room", blocks: [{ title: "Direct messages", sub: "One-to-one conversations", icon: MessageSquare, wide: true, body: <DirectMessages /> }, { title: "Staff room", sub: "All staff can read and post here", icon: MessageCircle, wide: true, body: <SpaceChat space="staff-room" /> }] },
+      resources: { title: "Resources", subtitle: "Materials you share with your classes", headerAction: <ShareResourceButton />, blocks: [{ title: "Shared by you", icon: FolderOpen, wide: true, body: <MySharedResources /> }] },
+      groups: { title: "Group projects", subtitle: "Assign projects to groups of students and mark their submissions", headerAction: <AssignProjectButton />, blocks: [{ title: "Projects you’ve assigned", sub: "Each group gets a private page that locks when its timeline ends", icon: UsersRound, wide: true, body: <TeacherProjects /> }] },
       spaces: { title: "Spaces", subtitle: "Teaching spaces", blocks: [{ title: "Teachers’ space", icon: MessageCircle, wide: true, body: <SpaceChat space="teachers" /> }] },
       profile,
     },
@@ -272,6 +298,7 @@ export const WORKSPACES: Record<Role, Workspace> = {
       { label: "Results", icon: BarChart3, slug: "results" },
       { label: "Resources", icon: FolderOpen, slug: "resources" },
       { label: "Spaces", icon: UsersRound, slug: "spaces", tag: "SPACES" },
+      { label: "Groups", icon: Layers3, slug: "groups" },
       { label: "Messages", icon: MessageCircle, slug: "messages" },
       { label: "Fees", icon: Wallet, slug: "fees" },
       { label: "Profile", icon: UserRound, slug: "profile" },
@@ -286,10 +313,17 @@ export const WORKSPACES: Record<Role, Workspace> = {
         blocks: [{ title: "Your assessments", icon: SquareCheck, wide: true, body: <AssessmentTable view="student" empty="No assessments yet. Create a practice mock to get started." /> }],
         note: "Practice mocks you create are private to you and don’t count towards your grades. You see their result as soon as you submit.",
       },
-      results: { title: "Results", subtitle: "Your marks once they’re published", blocks: [{ title: "Results", icon: BarChart3, wide: true, body: <MyResults /> }] },
-      resources: { title: "Resources", subtitle: "Study notes and materials", blocks: [{ title: "Study notes", icon: FileText, body: empty("No notes available.") }, { title: "Shared materials", icon: FolderOpen, body: empty("No materials shared yet.") }] },
-      spaces: { title: "Spaces", subtitle: "Student collaboration spaces", blocks: [{ title: "Student space", icon: UsersRound, wide: true, body: <SpaceChat space="student-space" /> }] },
-      messages: { title: "Messages", subtitle: "Messages from your teachers", blocks: [{ title: "Inbox", icon: MessageCircle, wide: true, body: empty("No messages yet.") }] },
+      results: { title: "Results", subtitle: "Your marks once they’re published", blocks: [{ title: "Results", icon: BarChart3, wide: true, body: <MyResults /> }, { title: "My report card", icon: FileText, wide: true, body: <ReportCard pick="self" /> }] },
+      resources: { title: "Resources", subtitle: "Materials from your teachers and your own study notes", blocks: [{ title: "Shared by your teachers", icon: FolderOpen, wide: true, body: <ClassResources /> }, { title: "My study notes", sub: "Private to you", icon: FileText, wide: true, body: <StudyNotes /> }] },
+      spaces: { title: "Spaces", subtitle: "Chat with your class and your year", blocks: [{ title: "Class space", sub: "Your class and your class teacher", icon: UsersRound, wide: true, body: <ClassSpace as="student" /> }, { title: "Students’ space", sub: "Just the students in your class — no teachers", icon: UsersRound, wide: true, body: <StudentsSpace /> }, { title: "Year space", sub: "Students in your year", icon: UsersRound, wide: true, body: <YearSpace /> }], note: "Be kind and respectful. Spaces follow the community guidelines and are monitored by your institution." },
+      groups: {
+        title: "Groups", subtitle: "Group study with classmates, and group projects from your teachers",
+        headerAction: <StartStudyGroupButton />,
+        metrics: [{ icon: UsersRound, label: "Active groups", value: <ActiveGroupCount /> }],
+        blocks: [{ title: "Active", sub: "Open until their timeline ends", icon: UsersRound, wide: true, body: <GroupList which="active" /> }, { title: "Archive", sub: "Locked groups you can still read", icon: FolderOpen, wide: true, body: <GroupList which="archived" /> }],
+        note: "Anyone can start a group study with at least one classmate from their year. Group projects are assigned by teachers to students in the same year (they can be from different classes). Each group page is private to its members, follows the community guidelines, and locks automatically when its timeline ends.",
+      },
+      messages: { title: "Messages", subtitle: "Talk with your teachers", blocks: [{ title: "Direct messages", sub: "One-to-one conversations", icon: MessageSquare, wide: true, body: <DirectMessages /> }] },
       profile,
       help: {
         title: "Help & guidelines", subtitle: "Using A-set and community guidelines",

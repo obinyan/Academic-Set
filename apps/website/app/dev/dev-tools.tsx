@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Compass, Database, LogIn, RotateCcw } from "lucide-react";
 import { DEMO_ACCOUNTS, DEMO_INSTITUTION, DEMO_PASSWORD, devSignInAs, loadDemoData, resetAll, ROLE_HOME, ROLE_LABEL, signOut } from "@/lib/demo-store";
 import { PLATFORM_PAGES } from "../platform/_components/dev-navigator";
+import { LicenceKeyIssuer } from "../platform/_components/plan-tools";
 import { useSession } from "../platform/_components/session";
 
 type PageGroup = { group: string; items: { label: string; href: string }[] };
@@ -45,6 +46,11 @@ export default function DevTools({ sections }: { sections: PageGroup[] }) {
         </tr>)}</tbody>
       </table></div>
       <p className="dev-note">Institution code <code>{DEMO_INSTITUTION.code}</code> · Teacher access code <code>{DEMO_INSTITUTION.teacherCode}</code> · Student access code <code>{DEMO_INSTITUTION.studentCode}</code></p>
+    </section>
+    <section className="dev-card">
+      <h2>Licence keys (A-set side)</h2>
+      <p>Stand-in for the A-set owner console: issue keys that move an institution from the Standard to the Licensed plan. An admin enters the key at sign-up or in Settings → Plan & licence.</p>
+      <LicenceKeyIssuer />
     </section>
   </main>;
 }

@@ -5,6 +5,7 @@ import { createStaffAccount, grantYearAccess, institutionUsers, regenerateAccess
 import { useSession } from "../_components/session";
 import { EmptyState, Metric, PanelHead } from "../_components/role-dashboard";
 import { Count } from "../_components/tools";
+import { FeatureGate, PlanLabel } from "../_components/plan-tools";
 import { AttendanceValue } from "../_components/attendance-tools";
 
 type Created = { user: User; password: string; institutionCode: string };
@@ -20,7 +21,7 @@ function useAdmin() {
 
 export function InstitutionBadge() {
   const { institution } = useSession();
-  return <><b>{institution?.name ?? "Your institution"}</b><small className="badge-pill">General admin</small></>;
+  return <><b>{institution?.name ?? "Your institution"}</b><span className="badge-row"><small className="badge-pill">General admin</small><PlanLabel /></span></>;
 }
 
 export function AdminMetrics() {
@@ -80,6 +81,7 @@ export function AdminManagement() {
 
     <article className="student-panel role-panel" id="staff">
       <PanelHead icon={UserPlus} title="Create staff account" sub="Year admins and exam board members can’t sign up. You create their login." />
+      <FeatureGate feature="year-admins" title="Year admins and the exam board">
       <form className="admin-form" onSubmit={submit}>
         <div className="access-segment small" role="radiogroup" aria-label="Staff role">
           {(["year-admin", "exam-board"] as const).map((r) => <button type="button" role="radio" aria-checked={staffRole === r} key={r} className={staffRole === r ? "active" : ""} onClick={() => setStaffRole(r)}>{ROLE_LABEL[r]}</button>)}
@@ -90,6 +92,7 @@ export function AdminManagement() {
         <button type="submit" className="role-primary-action">Create {ROLE_LABEL[staffRole].toLowerCase()} account</button>
         {error && <p className="auth-status">{error}</p>}
       </form>
+      </FeatureGate>
       {created && <div className="credential-box" role="status">
         <b>Account created. Share these login details with {created.user.name}:</b>
         <dl><dt>Sign in as</dt><dd>Staff & Admin → {ROLE_LABEL[created.user.roles[0]]}</dd><dt>Institution code</dt><dd><code>{created.institutionCode}</code></dd><dt>Email</dt><dd><code>{created.user.email}</code></dd><dt>Temporary password</dt><dd><code>{created.password}</code></dd></dl>

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { Bell, CalendarDays, Check, ClipboardList, FileText, KeyRound, Pencil, Plus, Send, Trash2, X } from "lucide-react";
 import {
   addClass, addSubject, addYear, approveExam, canCreate, changePassword, createAssessment, deleteAssessment, institutionUsers,
-  postMessage, setCurrency, removeClass, removeSubject, removeUser, removeYear, renameInstitution, resetPassword, ROLE_LABEL, updateProfile,
+  postMessage, deleteSpaceMessage, setCurrency, setSessionEnd, defaultSessionEnd, removeClass, removeSubject, removeUser, removeYear, renameInstitution, resetPassword, ROLE_LABEL, updateProfile,
   isForStudent, totalMarks,
   type Assessment, type AssessmentKind, type Assignment, type Role, type User,
 } from "@/lib/demo-store";
@@ -215,6 +215,8 @@ export function NotificationBell() {
   const { role } = useSession();
   const view: AssessmentView = role === "student" ? "student" : role === "exam-board" ? "all" : role === "year-admin" ? "year" : "all";
   const rows = [...useAssessments(view)].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6);
+  const { dms, user: me } = useContent();
+  const unread = me ? dms.filter((m) => m.toId === me.id && !m.readAt).length : 0;
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -224,9 +226,10 @@ export function NotificationBell() {
     return () => window.removeEventListener("mousedown", close);
   }, [open]);
   return <div className="user-menu" ref={ref}>
-    <button type="button" className="bell-button" aria-label="Notifications" aria-expanded={open} onClick={() => setOpen(!open)}><Bell />{rows.length > 0 && <i className="bell-dot" />}</button>
+    <button type="button" className="bell-button" aria-label="Notifications" aria-expanded={open} onClick={() => setOpen(!open)}><Bell />{(rows.length > 0 || unread > 0) && <i className="bell-dot" />}</button>
     {open && <div className="user-menu-pop notif-pop">
       <p><b>Notifications</b></p>
+      {unread > 0 && role && <a className="notif-row unread" href={`/platform/${role}/messages`}><Send /><span><b>{unread} unread {unread === 1 ? "message" : "messages"}</b><small>Open your messages</small></span></a>}
       {rows.length ? rows.map((a) => <div key={a.id} className="notif-row"><CalendarDays /><span><b>{a.title}</b><small>{KIND_LABEL[a.kind]} · {fmtDate(a.date)} · {STATUS_LABEL[a.status]}</small></span></div>)
         : <p><small>You’re all caught up.</small></p>}
     </div>}
@@ -235,7 +238,7 @@ export function NotificationBell() {
 
 // ---------- spaces (group messages) ----------
 
-export function SpaceChat({ space, placeholder = "Write a message", empty = "No messages yet. Start the conversation." }: { space: string; placeholder?: string; empty?: string }) {
+export function SpaceChat({ space, placeholder = "Write a message", empty = "No messages yet. Start the conversation.", readOnly = false, canModerate = false, badgeFor }: { space: string; placeholder?: string; empty?: string; readOnly?: boolean; canModerate?: boolean; badgeFor?: (userId: string) => string | undefined }) {
   const { messages, user } = useContent();
   const [text, setText] = useState("");
   const list = messages.filter((m) => m.space === space).slice(-30);
@@ -243,14 +246,14 @@ export function SpaceChat({ space, placeholder = "Write a message", empty = "No 
   useEffect(() => { endRef.current?.scrollIntoView({ block: "nearest" }); }, [list.length]);
   return <div className="space-chat">
     <div className="space-messages">
-      {list.length ? list.map((m) => <div key={m.id} className={`space-msg ${m.userId === user?.id ? "me" : ""}`}><small>{m.userName} · {new Date(m.createdAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}</small><p>{m.text}</p></div>)
+      {list.length ? list.map((m) => <div key={m.id} className={`space-msg ${m.userId === user?.id ? "me" : ""}`}><small>{m.userName}{badgeFor?.(m.userId) ? <em className="msg-badge">{badgeFor(m.userId)}</em> : null} · {new Date(m.createdAt).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}{canModerate && <button type="button" className="msg-remove" onClick={() => deleteSpaceMessage(m.id)} aria-label="Remove message">Remove</button>}</small><p>{m.text}</p></div>)
         : <Empty>{empty}</Empty>}
       <div ref={endRef} />
     </div>
-    <form className="role-space-composer" onSubmit={(e) => { e.preventDefault(); if (postMessage(space, text)) setText(""); }}>
+    {readOnly ? <p className="form-note">View only — you’re monitoring this space.</p> : <form className="role-space-composer" onSubmit={(e) => { e.preventDefault(); if (postMessage(space, text)) setText(""); }}>
       <input aria-label="Message" placeholder={user ? placeholder : "Sign in to send messages"} value={text} onChange={(e) => setText(e.target.value)} disabled={!user} />
       <button type="submit" aria-label="Send message" disabled={!user || !text.trim()}><Send /></button>
-    </form>
+    </form>}
   </div>;
 }
 
@@ -346,9 +349,10 @@ export function InstitutionSettings() {
   const { institution, user } = useSession();
   const [saved, setSaved] = useState(false);
   if (!institution || !user?.roles.includes("admin")) return <Empty>Sign in as a general admin to change institution settings.</Empty>;
-  return <form className="admin-form" onSubmit={(e) => { e.preventDefault(); const d = new FormData(e.currentTarget); setCurrency(String(d.get("currency"))); setSaved(renameInstitution(String(d.get("name")))); }}>
+  return <form className="admin-form" onSubmit={(e) => { e.preventDefault(); const d = new FormData(e.currentTarget); setCurrency(String(d.get("currency"))); setSessionEnd(String(d.get("sessionEnd"))); setSaved(renameInstitution(String(d.get("name")))); }}>
     <label>Institution name<input name="name" defaultValue={institution.name} required /></label>
     <label>Currency symbol (used in Finance)<input name="currency" defaultValue={institution.currency ?? "₦"} maxLength={4} placeholder="₦" /></label>
+    <label>Session ends on (used for “Full session” groups)<input name="sessionEnd" type="date" defaultValue={institution.sessionEnd ?? defaultSessionEnd()} /></label>
     <label>Institution code<input value={institution.code} readOnly /></label>
     <button type="submit" className="role-primary-action">Save changes</button>
     {saved && <p className="auth-status ok">Saved.</p>}
