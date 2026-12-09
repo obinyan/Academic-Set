@@ -199,6 +199,54 @@ Private group pages with a **timeline**. When the timeline ends the page **locks
 - Students: sidebar → **Groups** (Active and Archive), and "Group study & projects" on their home page. Teachers: sidebar → **Group projects**. General admin: Students → **Groups (oversight)** to open any group read-only. Year admins and the exam board can't open groups.
 - Group pages show a notice that groups follow the community guidelines and may be reviewed.
 
+### 5.15 Search (Group 1)
+- The search bar at the top of every workspace finds **pages** (sidebar items), **people**, **tests & exams**, **classwork**, **resources**, **groups** and **events** — only what that role is allowed to see (students: their class, their teachers, their own tests and work; teachers: their classes and what they made; year admin: their year; admin and exam board: the institution). Type 2+ letters; Enter opens the first result; Esc closes.
+
+### 5.16 Events calendar (Group 1)
+- Admin → **Calendar**: add an event (title, date, optional times and location) for **everyone**, **staff only**, or **one year group**; delete events. Year admin → **Calendar**: add events for their own year.
+- Events appear in **Today's schedule** (admin overview), every **Upcoming / Coming up** list (merged with tests and exams, marked "Event"), notifications, and search — each person sees only the events meant for them (students see "everyone" + their year; staff see "everyone", "staff" and their years; admins see all).
+
+### 5.17 Student record requests (Group 1)
+- Student → **Profile → Request a change to my record**: name correction (with the correct name), class change, personal details, or something else. They see each request's status (Waiting / Approved / Declined + note).
+- Admin → **Students → Student record requests** (also counted in the overview's "Needs attention"): approve or decline with an optional note. **Approving a name correction updates the student's name**; other kinds are marked done and the admin makes the change (e.g. moves the class).
+
+### 5.18 Notifications (Group 1)
+- The bell shows a count of items **newer than the last time you opened it**; opening it marks them seen (stored on the user as `notificationsSeenAt`).
+- Students: new tests/exams for them, results published, new classwork, classwork marked, new resources, added to a group / project assigned, record request decided, events, messages.
+- Teachers: test submissions, classwork handed in (late flagged), group project submissions, messages, events.
+- Exam board: exams awaiting approval, open incidents. Year admin: school tests and exams in their year. Admin: record requests, payments to verify, school tests filed. Everyone: messages and upcoming events.
+
+### 5.19 Charts and exam board tiles (Group 1)
+- Attendance charts on the admin and year admin overviews have a working range: **This week / Last 2 weeks / Last 4 weeks** (school days). The admin's by-year list follows the same range.
+- Exam board overview → **Marking & results**: live counts of approved exams with short answers still to mark, and exams with submissions whose results aren't published.
+
+### 5.20 Bulk import of students and staff (Group 1)
+- Admin → **Students** or **Staff** → **Import from spreadsheet**. Download the template, then choose a CSV file or paste rows (Excel: Save As → CSV; Google Sheets: Download → CSV).
+- Students columns: `name, email, year, class`. Staff columns: `name, email, role (class teacher / subject teacher), year, class`.
+- A preview checks every row before anything is created: missing name/email, bad email, email that already has an account, duplicates in the file, unknown role; it warns about missing classes. Option: **create years and classes that don't exist yet** (otherwise those people are created but not placed). Rows with problems are skipped.
+- Import creates the accounts with **temporary passwords**, places students in their class and sets a class teacher if the class has none. **Download login details** gives a CSV of names, emails and passwords to hand out (shown once). Year admins and exam board are still created one by one (Licensed plan).
+
+### 5.21 Parent/guardian accounts
+**Rules (confirmed 9 Dec 2026)**
+- **The admin controls everything.** The admin creates guardian links for any student, including younger students, without needing the student’s consent.
+- **Older students** can ask for a guardian link themselves, but only in year groups the admin marks as allowed (Admin → Guardians → *Who can request a link*). **Every request needs the admin’s approval.** Students in other years can’t request; only the admin creates their links.
+- **The admin decides what each guardian sees**, choosing from results & report card, attendance, fees & payments and the notice board. The student doesn’t choose. The admin can change this at any time, and can suspend, restore or remove a link (a removed link stays on record).
+- Guardians are **read-only**. They see only **published** school tests and exams (never practice mocks), the report card, attendance, fees and payments, and notices/events for their child’s year.
+- Guardians can **message the admin and their child’s teachers** (class and subject teachers). They can’t message students or other guardians. Staff see them as “Parent/guardian of <student>”.
+- A student can have at most 4 guardians. One guardian account can have several children, with a child switcher.
+
+**Flow**
+1. The admin goes to **Guardians → Link a guardian**: chooses the student, enters the guardian’s name, email and relationship, and ticks what they can see. The admin gets an **invite** (institution code, invite code `GDN-…`, email) to copy and send. If that email already has a guardian account, the child is added to it straight away.
+2. *Or* an older student goes to **Profile → Parents & guardians → Ask for a guardian link**. The admin sees it in **Guardians → Requests from students** (also counted in Needs attention and notifications) and approves it, choosing what is shared, or declines it with a note. Approval creates the invite.
+3. The guardian goes to **Create account → Parent/guardian**, enters the institution code and invite code, and must use the invited email. Later sign-ins use **Sign in → Parent/guardian**. An existing guardian adds another child from **Profile → Add another child**.
+4. Guardian workspace: **Overview** (child, average of published results, attendance, fee balance, latest notices, upcoming events, link to messages), **Results**, **Attendance**, **Fees**, **Notice board**, **Messages**, **Profile**. Anything not shared shows a lock message. A suspended link shows “paused by the school”.
+5. Students see in Profile who is linked to them and what each guardian can see (transparency); they can’t change it.
+
+### 5.22 Notice board
+- Every workspace has a **Notice board** page in the sidebar, kept off the dashboards so busy schools don’t crowd them. The guardian overview shows the latest three.
+- **The general admin posts** to everyone, staff, students, parents/guardians or one year group, and can **pin** notices to the top. **Year admins post** to their own year; this reaches the year’s students, its staff, and guardians of those students. The poster or the admin can delete a notice.
+- Guardians see notices for everyone, for guardians, and for their child’s year, but only if the admin shares the notice board with them. New notices show in notifications and search.
+
 ### 5.12 Plans & licence keys (Stage 3)
 | Feature | Standard | Licensed |
 |---|---|---|
@@ -226,12 +274,13 @@ Private group pages with a **timeline**. When the timeline ends the page **locks
 
 | Role (path) | Sections |
 |---|---|
-| General admin (`admin`) | students, staff, years-classes, academics, attendance, finance, assessments, reports, messages, settings, profile |
-| Year admin (`year-admin`) | students, staff, attendance, academics, assessments, calendar, messages, reports, spaces, profile |
-| Exam board (`exam-board`) | calendar, papers, school-tests, candidates, live, incidents, results, reports, messages, spaces, profile |
-| Class teacher (`class-teacher`) | my-class, attendance, classwork, groups, spaces, assessments, resources, messages, reports, profile |
-| Subject teacher (`subject-teacher`) | subjects, classes, timetable, classwork, groups, assessments, results, resources, messages, spaces, profile |
-| Student (`student`) | timetable, subjects, assignments, assessments, results, resources, spaces, groups, messages, fees, profile, help |
+| General admin (`admin`) | students, staff, years-classes, academics, attendance, calendar, guardians, notices, finance, assessments, reports, messages, settings, profile |
+| Year admin (`year-admin`) | students, staff, attendance, academics, assessments, calendar, notices, messages, reports, spaces, profile |
+| Exam board (`exam-board`) | calendar, papers, school-tests, candidates, live, incidents, results, reports, notices, messages, spaces, profile |
+| Class teacher (`class-teacher`) | my-class, attendance, classwork, groups, spaces, assessments, resources, notices, messages, reports, profile |
+| Subject teacher (`subject-teacher`) | subjects, classes, timetable, classwork, groups, assessments, results, resources, notices, messages, spaces, profile |
+| Student (`student`) | timetable, subjects, assignments, assessments, results, resources, spaces, groups, notices, messages, fees, profile, help |
+| Parent/guardian (`guardian`) | results, attendance, fees, notices, messages, profile |
 
 **One page for every test:** `/platform/assessment?id=<id>&mode=questions|marking|take|result` — shown inside the signed-in person's own workspace.
 
@@ -321,6 +370,14 @@ Mirrors `lib/demo-store.ts`. Every record belongs to an `institutionId` (multi-t
 | **GroupPost** | id, groupId, kind (message/note), userId, userName, text, createdAt | |
 | Institution.**sessionEnd** | date | "Full session" groups end here |
 | **ClassLead** | id, institutionId, yearGroup, className, presidentId, appointedBy, appointedAt | One class president per class; moderates the students' space |
+| **SchoolEvent** | id, institutionId, title, date, start?, end?, location?, audience (everyone/staff/year), yearGroup?, createdBy, createdByName, createdAt | Admin: any audience; year admin: own year only |
+| **RecordRequest** | id, institutionId, studentId, studentName, kind (name/class/details/other), details, newName?, status (open/approved/declined), note?, decidedByName?, decidedAt?, createdAt | Approving a name request renames the student |
+| **GuardianLink** | id, institutionId, studentId, studentName, guardianName, guardianEmail, relationship, guardianId?, inviteCode?, status (requested/invited/active/suspended/declined/removed), share{results, attendance, fees, notices}, requestedBy (admin/student), requestedByName, decidedByName?, note?, createdAt, decidedAt?, acceptedAt? | Admin creates or approves; invite single-use; max 4 open links per student. **Backend: guardians must only receive their linked children's data (the demo loads the whole institution in the browser)** |
+| Institution.**guardianRequestYears** | year names | Years whose students may request a link |
+| **Notice** | id, institutionId, title, body, audience (everyone/staff/students/guardians/year), yearGroup?, pinned, createdBy, createdByName, createdAt | Admin: any audience + pin; year admin: own year |
+| Role **guardian** | | New role; signs in with group "guardian" |
+| User.**notificationsSeenAt** | ISO time | Notifications newer than this count as unread |
+| Bulk import (API) | rows of {name, email, role, yearGroup?, className?} + createMissing | Server must validate again, skip existing emails, hash temp passwords and email/return them once |
 
 ---
 
@@ -362,15 +419,29 @@ To be built after all front-end stages are complete and tested.
 - **Stage 2 — done (9 Dec 2026):** timetables · classwork & assignments · finance · live exam monitoring & incidents
 - **Stage 3 — done (9 Dec 2026):** reports · direct messages · resources · licence keys & feature tiers
 - **Added after Stage 3 (9 Dec 2026):** group study & group projects; spaces scoped per class and per year
-- **Next:** full test pass by the owner, then the backend (§9).
+- **Group 1 — done (9 Dec 2026):** working search · real chart ranges · events calendar & today's schedule · live exam board tiles · student record requests · notifications for everything new · bulk import from CSV · mobile check
+- **Parent/guardian accounts & notice board — done (9 Dec 2026)** (§5.21, §5.22)
+- **Next:** the backend (§9).
 
-**Still shown as empty / not working until later:** search bars, contact/demo form sending, legal page text, "This week" dropdowns on charts, file uploads, cross-device live updates.
+**Still not working until the backend:** contact/demo form sending, file uploads, cross-device live updates, real accounts/emails, A-set owner console. **Owner to write:** Privacy, Terms, Accessibility and community guidelines text.
 
 ---
 
 ## 12. Change log: decisions, bugs and fixes
 
 Newest first.
+
+### 9 Dec 2026 — Parent/guardian accounts and notice board
+- **Decisions (owner):** guardian links are created by the admin. Older students (years the admin allows) may request one, and every request needs admin approval. The admin can link younger students without consent. The admin, not the student, decides what guardians see. Guardians can see attendance and can message the admin and their child’s teachers. Announcements get their own **Notice board**, not events.
+- **Added:** guardian role and workspace, guardian sign-up (invite code) and sign-in, admin **Guardians** page (create link, requests, what they see, suspend/restore/remove, request years), student Profile → Parents & guardians, **Notice board** for every role, notifications and search for notices and guardian requests, “Guardian link requests” in Needs attention. Results, attendance, fees and report card components now take a child id.
+- **Demo:** guardian login `parent@demo.aset` (Funmi Student, mother of Tobi, sees everything); a waiting request from Amaka for her aunt; Year 10 is set as allowed to request; four notices (pinned uniform reminder, Year 10 trip forms, parents’ evening for guardians, staff INSET).
+- **Checks:** 99 pages crawled clean; flows tested (admin link → invite → guardian sign-up → notices/messages; student request → admin approval with fees unticked; guardian ↔ teacher message); phone width fits.
+
+### 9 Dec 2026 — Group 1 and bulk import
+- **Added:** search (§5.15), events calendar with Today's schedule (§5.16), student record requests (§5.17), notifications with unread counts (§5.18), chart ranges and live exam board tiles (§5.19), bulk import from CSV with login-details download (§5.20). New admin sidebar item **Calendar**; year admin Calendar now manages year events.
+- **Demo data:** four events (assembly and staff briefing today, Year 10 parent meeting, mid-term break) and one open name-correction request from Bayo.
+- **Mobile check (390px):** all new pages fit with no sideways scroll. **Fixed:** notifications pop-up ran off the left edge on phones (now full width); the "Choose CSV file" button wrapped its label; notification links looked like buttons.
+- **Proposed (not built):** parent/guardian accounts — access granted only by the student, private to them, overseen by the admin; guardians see results, fees and school announcements. Open questions listed in the reply of this date.
 
 ### 9 Dec 2026 — Students' spaces and year-wide group projects
 - **Added** a students-only space per class (no teachers), moderated by a **class president** the class teacher appoints; the president can remove messages; the general admin can review/remove (Students → Students' spaces (oversight)). Students now have Class space, Students' space and Year space; the student home shows Class space and Students' space.

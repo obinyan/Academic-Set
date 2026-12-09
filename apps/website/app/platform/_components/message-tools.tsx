@@ -8,7 +8,9 @@ import { Empty, useContent } from "./base";
 const time = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export function DirectMessages() {
-  const { dms, user, institution, assignments } = useContent();
+  const { dms, user, institution, assignments, guardianLinks } = useContent();
+  // "Parent/guardian of Tobi" helps staff know who they're talking to.
+  const roleText = (u: User) => u.roles.includes("guardian") ? `Parent/guardian of ${guardianLinks.filter((l) => l.guardianId === u.id && l.status === "active").map((l) => l.studentName).join(", ") || "—"}` : u.roles.map((r) => ROLE_LABEL[r]).join(" + ");
   const [active, setActive] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [filter, setFilter] = useState("");
@@ -42,12 +44,12 @@ export function DirectMessages() {
       <button type="button" className="role-primary-action as-button dm-new" onClick={() => setPicking(!picking)}><MessageSquarePlus /> New message</button>
       {picking && <div className="dm-picker">
         <label className="dm-search"><Search /><input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Search people" autoFocus /></label>
-        {shown.length ? shown.map((c) => <button type="button" key={c.id} onClick={() => { setActive(c.id); setPicking(false); setFilter(""); }}><b>{c.name}</b><small>{c.roles.map((r) => ROLE_LABEL[r]).join(" + ")}</small></button>) : <small className="muted">No one you can message{filter ? " matches" : " yet"}.</small>}
+        {shown.length ? shown.map((c) => <button type="button" key={c.id} onClick={() => { setActive(c.id); setPicking(false); setFilter(""); }}><b>{c.name}</b><small>{roleText(c)}</small></button>) : <small className="muted">No one you can message{filter ? " matches" : " yet"}.</small>}
       </div>}
       {convos.length ? convos.map((c) => { const o = byId(c.other); return <button type="button" key={c.other} className={`dm-convo ${current === c.other ? "active" : ""}`} onClick={() => setActive(c.other)}>
         <span><b>{o?.name ?? "Former member"}</b><small>{c.text}</small></span>{c.unread > 0 && <em>{c.unread}</em>}
       </button>; }) : !picking && <small className="muted dm-hint">No conversations yet. Start one with “New message”.</small>}
-      <p className="form-note">{user.roles.includes("student") && user.roles.length === 1 ? "You can message your teachers and the admin." : "You can message staff, and students you teach."}</p>
+      <p className="form-note">{user.roles.includes("guardian") ? "You can message the school admin and your child’s teachers." : user.roles.includes("student") && user.roles.length === 1 ? "You can message your teachers and the admin." : "You can message staff, students you teach, and their parents/guardians."}</p>
     </aside>
     {current && byId(current) ? <Thread other={byId(current)!} canSend={canMessage(user, byId(current)!, assignments)} /> : <div className="dm-thread"><Empty>Choose a conversation or start a new one.</Empty></div>}
   </div>;

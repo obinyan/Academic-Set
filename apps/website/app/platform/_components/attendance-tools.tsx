@@ -1,7 +1,7 @@
 "use client";
 // Attendance: the class register, charts and rates. "Late" counts as attending; "absent" does not.
 import { useEffect, useState } from "react";
-import { CalendarDays, Check, Save } from "lucide-react";
+import { BarChart3, CalendarDays, Check, Save } from "lucide-react";
 import { saveAttendance, type AttendanceMark, type AttendanceRecord } from "@/lib/demo-store";
 import { useSelectedYear } from "./session";
 import { Empty, useContent } from "./base";
@@ -86,14 +86,15 @@ export function Register() {
 
 const COLORS = ["#4b3fd6", "#7a6ff0", "#a89ff8", "#2f8f9d", "#c06c9a", "#d49a2a"];
 
-export function AttendanceChart({ scope, empty = "Attendance will appear here once registers are taken." }: { scope: AttendanceScope; empty?: string }) {
+export function AttendanceChart({ scope, empty = "Attendance will appear here once registers are taken.", span = 5 }: { scope: AttendanceScope; empty?: string; span?: number }) {
   const { records, studentId } = useScoped(scope);
-  const days = schoolDays(5);
+  const days = schoolDays(span);
+  const label = (d: string, i: number) => span <= 5 ? new Date(d + "T00:00:00").toLocaleDateString(undefined, { weekday: "short" }) : (i % Math.ceil(span / 5) === 0 || i === days.length - 1) ? new Date(d + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "";
   // One line per class for a year; one overall line otherwise.
   const groups = scope === "year" ? [...new Set(records.map((r) => r.className))].sort() : ["All"];
   const series = groups.map((g) => ({ name: scope === "year" ? g : scope === "student" ? "You" : scope === "class" ? "Class" : "Institution", values: days.map((d) => rate(records.filter((r) => r.date === d && (g === "All" || r.className === g)), studentId)) }));
   const all = series.flatMap((s) => s.values).filter((v): v is number => v !== null);
-  if (!all.length) return <div className="empty-chart"><svg viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true">{[0, 1, 2, 3, 4].map((i) => <line key={i} x1="0" x2="400" y1={10 + i * 45} y2={10 + i * 45} />)}</svg><div className="empty-chart-x">{days.map((d) => <span key={d}>{new Date(d + "T00:00:00").toLocaleDateString(undefined, { weekday: "short" })}</span>)}</div><p><span>{empty}</span></p></div>;
+  if (!all.length) return <div className="empty-chart"><svg viewBox="0 0 400 200" preserveAspectRatio="none" aria-hidden="true">{[0, 1, 2, 3, 4].map((i) => <line key={i} x1="0" x2="400" y1={10 + i * 45} y2={10 + i * 45} />)}</svg><div className="empty-chart-x">{days.map((d, i) => <span key={d}>{label(d, i)}</span>)}</div><p><span>{empty}</span></p></div>;
   // Round axis: 80–100, 60–100, 40–100… so ticks land on whole numbers.
   const lo = [80, 60, 40, 20, 0].find((v) => v <= Math.min(...all) - 2) ?? 0, hi = 100;
   const W = 400, H = 180, x = (i: number) => 20 + (i * (W - 40)) / (days.length - 1), y = (v: number) => 10 + ((hi - v) / (hi - lo)) * (H - 20);
@@ -107,11 +108,11 @@ export function AttendanceChart({ scope, empty = "Attendance will appear here on
           const pts = s.values.map((v, i) => (v === null ? null : [x(i), y(v)] as const)).filter((p): p is readonly [number, number] => !!p);
           return <g key={s.name} style={{ color: COLORS[si % COLORS.length] }}>
             <polyline points={pts.map((p) => p.join(",")).join(" ")} />
-            {s.values.map((v, i) => v === null ? null : <circle key={i} cx={x(i)} cy={y(v)} r="4"><title>{`${s.name} · ${days[i]}: ${v}%`}</title></circle>)}
+            {s.values.map((v, i) => v === null ? null : <circle key={i} cx={x(i)} cy={y(v)} r={span > 10 ? 2.5 : 4}><title>{`${s.name} · ${days[i]}: ${v}%`}</title></circle>)}
           </g>;
         })}
       </svg>
-      <div className="att-x">{days.map((d) => <span key={d}>{new Date(d + "T00:00:00").toLocaleDateString(undefined, { weekday: "short" })}</span>)}</div>
+      <div className="att-x">{days.map((d, i) => <span key={d}>{label(d, i)}</span>)}</div>
     </div>
     <ul className="att-legend">{series.map((s, si) => { const r = rate(records.filter((rec) => days.includes(rec.date) && (s.name === "Class" || s.name === "You" || s.name === "Institution" || rec.className === s.name)), studentId); return <li key={s.name}><i style={{ background: COLORS[si % COLORS.length] }} />{s.name}<b>{r === null ? "—" : `${r}%`}</b></li>; })}</ul>
   </div>;
@@ -147,10 +148,10 @@ export function AttendanceFollowUps() {
 }
 
 /** Attendance rate per year group (admin) or per class (year admin). */
-export function AttendanceByGroup({ by }: { by: "year" | "class" }) {
+export function AttendanceByGroup({ by, span = 5 }: { by: "year" | "class"; span?: number }) {
   const { attendance, years } = useContent();
   const { year } = useSelectedYear();
-  const days = schoolDays(5);
+  const days = schoolDays(span);
   const recent = attendance.filter((r) => days.includes(r.date));
   const groups = by === "year" ? years.map((y) => ({ name: y.name, sub: `${y.classes.length} ${y.classes.length === 1 ? "class" : "classes"}`, recs: recent.filter((r) => same(r.yearGroup, y.name)) }))
     : (years.find((y) => same(y.name, year ?? ""))?.classes ?? []).map((c) => ({ name: c, sub: year ?? "", recs: recent.filter((r) => same(r.yearGroup, year ?? "") && same(r.className, c)) }));
@@ -158,13 +159,32 @@ export function AttendanceByGroup({ by }: { by: "year" | "class" }) {
   return <ul className="attention-list">{groups.map((g) => { const v = rate(g.recs); return <li key={g.name}><span className="panel-icon icon-lavender"><CalendarDays /></span><span><b>{g.name}</b><small>{g.sub}</small></span><em>{v === null ? "—" : `${v}%`}</em></li>; })}</ul>;
 }
 
-export function StudentAttendance() {
-  const { records, studentId } = useScoped("student");
+export function StudentAttendance({ childId }: { childId?: string } = {}) {
+  const scoped = useScoped("student");
+  const { attendance } = useContent();
+  // Guardians pass their child's id; students see their own.
+  const studentId = childId ?? scoped.studentId;
+  const records = childId ? attendance.filter((r) => !!r.marks[childId]) : scoped.records;
   if (!studentId) return null;
   const mine = [...records].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10);
-  if (!mine.length) return <Empty>No attendance recorded for you yet.</Empty>;
+  if (!mine.length) return <Empty>{childId ? "No attendance recorded yet." : "No attendance recorded for you yet."}</Empty>;
   return <>
     <p className="muted-text">Overall attendance: <b>{rate(records, studentId)}%</b></p>
     <ul className="plain-list">{mine.map((r) => <li key={r.id}><b>{new Date(r.date + "T00:00:00").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}</b><span className={`status-pill mark-${r.marks[studentId]}`}>{r.marks[studentId]}</span></li>)}</ul>
   </>;
 }
+
+export const RANGES = [{ days: 5, label: "This week" }, { days: 10, label: "Last 2 weeks" }, { days: 20, label: "Last 4 weeks" }];
+
+/** Attendance chart with a working range picker (and, for the admin, the by-year breakdown for the same range). */
+export function AttendancePanel({ scope, byYear = false, title, sub }: { scope: AttendanceScope; byYear?: boolean; title: string; sub: string }) {
+  const [span, setSpan] = useState(5);
+  return <>
+    <div className="panel-heading"><span className="panel-icon icon-lavender"><BarChart3 /></span><div><h2>{title}</h2><p>{sub}</p></div><select className="select range-select" aria-label="Date range" value={span} onChange={(e) => setSpan(Number(e.target.value))}>{RANGES.map((r) => <option key={r.days} value={r.days}>{r.label}</option>)}</select></div>
+    {byYear ? <div className="attendance-split"><AttendanceChart scope={scope} span={span} /><div className="by-year" id="years"><h3>Attendance by year group</h3><AttendanceByGroup by="year" span={span} /></div></div>
+      : <AttendanceChart scope={scope} span={span} />}
+  </>;
+}
+
+/** Attendance rate for one student (guardian overview). */
+export function attendanceRateFor(records: AttendanceRecord[], studentId: string) { return rate(records.filter((r) => !!r.marks[studentId]), studentId); }

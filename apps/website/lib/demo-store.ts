@@ -3,8 +3,8 @@
 // flow can be tested before a real backend exists (build step 6). Passwords are stored
 // in plain text, so this must be replaced before any real users are onboarded.
 
-export type Role = "admin" | "year-admin" | "exam-board" | "class-teacher" | "subject-teacher" | "student";
-export type SignInGroup = "student" | "teacher" | "staff";
+export type Role = "admin" | "year-admin" | "exam-board" | "class-teacher" | "subject-teacher" | "student" | "guardian";
+export type SignInGroup = "student" | "teacher" | "staff" | "guardian";
 
 export type Institution = {
   id: string;
@@ -20,6 +20,8 @@ export type Institution = {
   studentCode: string;
   teacherCodeActive: boolean;
   studentCodeActive: boolean;
+  /** Year groups whose students may request a guardian link themselves ("older" students). Others: admin only. */
+  guardianRequestYears?: string[];
   createdAt: string;
 };
 
@@ -30,6 +32,8 @@ export type User = {
   email: string;
   password: string;
   roles: Role[];
+  /** When this person last opened their notifications. */
+  notificationsSeenAt?: string;
   /** Year admins: the years they can see. The first is the one their login was created for. */
   yearGroups?: string[];
   createdBy?: string;
@@ -120,6 +124,31 @@ export type DirectMessage = { id: string; institutionId: string; fromId: string;
 export type Resource = { id: string; institutionId: string; title: string; description: string; link?: string; subject: string; yearGroup: string; className?: string; createdBy: string; createdByName: string; createdAt: string };
 export type StudyNote = { id: string; institutionId: string; userId: string; title: string; body: string; updatedAt: string };
 
+/** Calendar events (assemblies, meetings, holidays…). Audience decides who sees them. */
+export type EventAudience = "everyone" | "staff" | "year";
+export type SchoolEvent = { id: string; institutionId: string; title: string; date: string; start?: string; end?: string; location?: string; audience: EventAudience; yearGroup?: string; createdBy: string; createdByName: string; createdAt: string };
+
+/** A student asks the admin to correct something on their record. */
+export type RecordRequestKind = "name" | "class" | "details" | "other";
+export type RecordRequest = { id: string; institutionId: string; studentId: string; studentName: string; kind: RecordRequestKind; details: string; newName?: string; status: "open" | "approved" | "declined"; note?: string; decidedByName?: string; createdAt: string; decidedAt?: string };
+
+/** A parent/guardian's read-only access to one student. Created by the admin, or requested by an older student and approved by the admin. */
+export type GuardianShare = { results: boolean; attendance: boolean; fees: boolean; notices: boolean };
+export type GuardianLinkStatus = "requested" | "invited" | "active" | "suspended" | "declined" | "removed";
+export type GuardianLink = {
+  id: string; institutionId: string; studentId: string; studentName: string;
+  guardianName: string; guardianEmail: string; relationship: string; guardianId?: string;
+  inviteCode?: string; status: GuardianLinkStatus; share: GuardianShare;
+  requestedBy: "admin" | "student"; requestedByName: string; decidedByName?: string; note?: string;
+  createdAt: string; decidedAt?: string; acceptedAt?: string;
+};
+export const SHARE_ALL: GuardianShare = { results: true, attendance: true, fees: true, notices: true };
+export const SHARE_LABEL: Record<keyof GuardianShare, string> = { results: "Results & report card", attendance: "Attendance", fees: "Fees & payments", notices: "Notice board" };
+
+/** Notice board posts (kept apart from the dashboard so busy schools don't crowd it). */
+export type NoticeAudience = "everyone" | "staff" | "students" | "guardians" | "year";
+export type Notice = { id: string; institutionId: string; title: string; body: string; audience: NoticeAudience; yearGroup?: string; pinned?: boolean; createdBy: string; createdByName: string; createdAt: string };
+
 /** A student the class teacher appoints to moderate their class's students-only space. */
 export type ClassLead = { id: string; institutionId: string; yearGroup: string; className: string; presidentId: string; appointedBy: string; appointedAt: string };
 
@@ -178,6 +207,10 @@ type Db = {
   groups: Group[];
   groupPosts: GroupPost[];
   classLeads: ClassLead[];
+  events: SchoolEvent[];
+  recordRequests: RecordRequest[];
+  guardianLinks: GuardianLink[];
+  notices: Notice[];
   /** Issued by A-set (not per institution). */
   licenceKeys: LicenceKey[];
 };
@@ -189,6 +222,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   "class-teacher": "Class teacher",
   "subject-teacher": "Subject teacher",
   student: "Student",
+  guardian: "Parent/guardian",
 };
 
 export const ROLE_HOME: Record<Role, string> = {
@@ -198,11 +232,12 @@ export const ROLE_HOME: Record<Role, string> = {
   "class-teacher": "/platform/class-teacher",
   "subject-teacher": "/platform/subject-teacher",
   student: "/platform/student",
+  guardian: "/platform/guardian",
 };
 
 const KEY = "aset-demo-db-v1";
 const EVENT = "aset-demo-db-change";
-const empty = (): Db => ({ institutions: [], users: [], session: null, assessments: [], years: [], subjects: [], messages: [], assignments: [], attempts: [], attendance: [], lessons: [], tasks: [], submissions: [], feeItems: [], payments: [], incidents: [], dms: [], resources: [], notes: [], groups: [], groupPosts: [], classLeads: [], licenceKeys: [] });
+const empty = (): Db => ({ institutions: [], users: [], session: null, assessments: [], years: [], subjects: [], messages: [], assignments: [], attempts: [], attendance: [], lessons: [], tasks: [], submissions: [], feeItems: [], payments: [], incidents: [], dms: [], resources: [], notes: [], groups: [], groupPosts: [], classLeads: [], events: [], recordRequests: [], guardianLinks: [], notices: [], licenceKeys: [] });
 
 function read(): Db {
   if (typeof window === "undefined") return empty();
@@ -328,6 +363,7 @@ export function signIn(input: { group: SignInGroup; staffRole?: Role; institutio
   if (input.group === "student") role = user.roles.includes("student") ? "student" : undefined;
   if (input.group === "teacher") role = user.roles.find((r) => r === "class-teacher" || r === "subject-teacher");
   if (input.group === "staff") role = input.staffRole && user.roles.includes(input.staffRole) ? input.staffRole : undefined;
+  if (input.group === "guardian") role = user.roles.includes("guardian") ? "guardian" : undefined;
   if (!role) return { ok: false, error: "This account doesn't have access to the option you selected." };
 
   db.session = { userId: user.id, role };
@@ -456,7 +492,7 @@ export function institutionContent(institutionId: string) {
   const mine = <T extends { institutionId: string }>(list: T[]) => list.filter((x) => x.institutionId === institutionId);
   return { assessments: mine(db.assessments), years: mine(db.years), subjects: mine(db.subjects), messages: mine(db.messages), assignments: mine(db.assignments), attempts: mine(db.attempts), attendance: mine(db.attendance),
     lessons: mine(db.lessons), tasks: mine(db.tasks), submissions: mine(db.submissions), feeItems: mine(db.feeItems), payments: mine(db.payments), incidents: mine(db.incidents),
-    dms: mine(db.dms), resources: mine(db.resources), notes: mine(db.notes), groups: mine(db.groups), groupPosts: mine(db.groupPosts), classLeads: mine(db.classLeads) };
+    dms: mine(db.dms), resources: mine(db.resources), notes: mine(db.notes), groups: mine(db.groups), groupPosts: mine(db.groupPosts), classLeads: mine(db.classLeads), events: mine(db.events), recordRequests: mine(db.recordRequests), guardianLinks: mine(db.guardianLinks), notices: mine(db.notices) };
 }
 
 /** Who may create what: anyone → mock; subject teacher → school test; exam board → exam. */
@@ -1009,6 +1045,16 @@ export function allLicenceKeys() { return read().licenceKeys; }
  */
 export function canMessage(from: User, to: User, assignments: Assignment[]) {
   if (from.id === to.id || from.institutionId !== to.institutionId) return false;
+  const isGuardian = (u: User) => u.roles.length === 1 && u.roles[0] === "guardian";
+  if (isGuardian(from) || isGuardian(to)) {
+    if (isGuardian(from) && isGuardian(to)) return false;
+    const [g, other] = isGuardian(from) ? [from, to] : [to, from];
+    if (other.roles.includes("admin")) return true;
+    // Teachers of a child the guardian has an active link to.
+    const kids = read().guardianLinks.filter((l) => l.guardianId === g.id && l.status === "active").map((l) => l.studentId);
+    return kids.some((k) => { const place = assignments.find((a) => a.kind === "student" && a.userId === k);
+      return !!place && assignments.some((a) => a.userId === other.id && (a.kind === "class-teacher" || a.kind === "subject-teacher") && same(a.yearGroup, place.yearGroup) && same(a.className, place.className)); });
+  }
   const isStudent = (u: User) => u.roles.length === 1 && u.roles[0] === "student";
   if (from.roles.includes("admin") || to.roles.includes("admin")) return true;
   if (!isStudent(from) && !isStudent(to)) return true;
@@ -1245,6 +1291,294 @@ export function deleteSpaceMessage(messageId: string) {
   write(db);
 }
 
+// ---------- Events calendar ----------
+
+/** General admin: any audience. Year admin: events for their own years. */
+export function createEvent(input: { title: string; date: string; start?: string; end?: string; location?: string; audience: EventAudience; yearGroup?: string }): Result<SchoolEvent> {
+  const db = read();
+  const me = sessionUser(db);
+  if (!me) return { ok: false, error: "Sign in first." };
+  const isAdmin = me.user.roles.includes("admin");
+  const isYearAdmin = me.role === "year-admin" && input.audience === "year" && (me.user.yearGroups ?? []).some((y) => same(y, input.yearGroup ?? ""));
+  if (!isAdmin && !isYearAdmin) return { ok: false, error: "Only the general admin, or a year admin for their own year, can add events." };
+  if (!input.title.trim() || !input.date) return { ok: false, error: "Add a title and a date." };
+  if (input.audience === "year" && !input.yearGroup) return { ok: false, error: "Choose the year group." };
+  if (input.start && input.end && input.end <= input.start) return { ok: false, error: "The event must end after it starts." };
+  const ev: SchoolEvent = { id: id(), institutionId: me.user.institutionId, title: input.title.trim(), date: input.date, start: input.start || undefined, end: input.end || undefined, location: input.location?.trim() || undefined, audience: input.audience, yearGroup: input.audience === "year" ? input.yearGroup : undefined, createdBy: me.user.id, createdByName: me.user.name, createdAt: new Date().toISOString() };
+  db.events.push(ev);
+  write(db);
+  return { ok: true, value: ev };
+}
+
+export function deleteEvent(eventId: string) {
+  const db = read();
+  const me = sessionUser(db);
+  if (!me) return;
+  db.events = db.events.filter((e) => !(e.id === eventId && (e.createdBy === me.user.id || me.user.roles.includes("admin"))));
+  write(db);
+}
+
+/** Who sees an event: everyone → all; staff → non-students; year → that year's students, staff in that year, year admins of it, and the admin. */
+export function eventVisibleTo(e: SchoolEvent, user: User, assignments: Assignment[]) {
+  if (e.audience === "everyone" || user.roles.includes("admin")) return true;
+  if (user.roles.includes("guardian")) return e.audience === "year" && childYears(user.id, assignments).some((y) => same(y, e.yearGroup ?? ""));
+  const isStudent = user.roles.length === 1 && user.roles[0] === "student";
+  if (e.audience === "staff") return !isStudent;
+  const y = e.yearGroup ?? "";
+  if ((user.yearGroups ?? []).some((x) => same(x, y))) return true;
+  if (user.roles.includes("exam-board")) return true;
+  return assignments.some((a) => a.userId === user.id && same(a.yearGroup, y));
+}
+
+// ---------- Parent/guardian links ----------
+
+const GUARDIAN_LIMIT = 4;
+function studentPlacement(db: Db, studentId: string) { return db.assignments.find((a) => a.kind === "student" && a.userId === studentId); }
+/** Years of the children a guardian can currently see. */
+export function childYears(guardianId: string, assignments: Assignment[]) {
+  return read().guardianLinks.filter((l) => l.guardianId === guardianId && l.status === "active").map((l) => assignments.find((a) => a.kind === "student" && a.userId === l.studentId)?.yearGroup).filter((y): y is string => !!y);
+}
+/** Whether this student may request a guardian link themselves (their year is marked "older" by the admin). */
+export function studentCanRequestGuardian(inst: Institution | null | undefined, yearGroup?: string) {
+  return !!inst && !!yearGroup && (inst.guardianRequestYears ?? []).some((y) => same(y, yearGroup));
+}
+export function setGuardianRequestYears(years: string[]) {
+  const db = read(); const admin = currentAdmin(db);
+  const inst = admin && db.institutions.find((i) => i.id === admin.institutionId);
+  if (!inst) return false;
+  inst.guardianRequestYears = years; write(db); return true;
+}
+function validEmail(e: string) { return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e.trim()); }
+function openLinks(db: Db, studentId: string) { return db.guardianLinks.filter((l) => l.studentId === studentId && ["requested", "invited", "active", "suspended"].includes(l.status)); }
+
+/** Admin creates a link for any student (no student consent needed). It is approved at once and gets an invite code. */
+export function createGuardianLink(input: { studentId: string; guardianName: string; guardianEmail: string; relationship: string; share: GuardianShare }): Result<GuardianLink> {
+  const db = read(); const admin = currentAdmin(db);
+  if (!admin) return { ok: false, error: "Only the general admin can create guardian links." };
+  const student = db.users.find((u) => u.id === input.studentId && u.institutionId === admin.institutionId && u.roles.includes("student"));
+  if (!student) return { ok: false, error: "Choose a student." };
+  if (!input.guardianName.trim()) return { ok: false, error: "Enter the guardian’s name." };
+  if (!validEmail(input.guardianEmail)) return { ok: false, error: "Enter a valid email for the guardian." };
+  if (openLinks(db, student.id).some((l) => norm(l.guardianEmail) === norm(input.guardianEmail))) return { ok: false, error: "This guardian already has a link to this student." };
+  if (openLinks(db, student.id).length >= GUARDIAN_LIMIT) return { ok: false, error: `A student can have at most ${GUARDIAN_LIMIT} guardians.` };
+  const now = new Date().toISOString();
+  const existing = db.users.find((u) => norm(u.email) === norm(input.guardianEmail) && u.institutionId === admin.institutionId && u.roles.includes("guardian"));
+  const l: GuardianLink = { id: id(), institutionId: admin.institutionId, studentId: student.id, studentName: student.name, guardianName: input.guardianName.trim(), guardianEmail: input.guardianEmail.trim(), relationship: input.relationship.trim() || "Guardian",
+    inviteCode: randomCode("GDN"), status: "invited", share: { ...input.share }, requestedBy: "admin", requestedByName: admin.name, decidedByName: admin.name, createdAt: now, decidedAt: now };
+  if (existing) { l.guardianId = existing.id; l.status = "active"; l.acceptedAt = now; }
+  db.guardianLinks.push(l); write(db);
+  return { ok: true, value: l };
+}
+
+/** Older students (in years the admin allows) ask for a guardian to be linked. The admin must approve. */
+export function requestGuardianLink(input: { guardianName: string; guardianEmail: string; relationship: string }): Result<GuardianLink> {
+  const db = read(); const me = sessionUser(db);
+  if (!me || me.role !== "student") return { ok: false, error: "Only students can request a guardian link." };
+  const inst = db.institutions.find((i) => i.id === me.user.institutionId);
+  if (!studentCanRequestGuardian(inst, studentPlacement(db, me.user.id)?.yearGroup)) return { ok: false, error: "Your school admin sets up guardian access for your year. Ask them." };
+  if (!input.guardianName.trim()) return { ok: false, error: "Enter your guardian’s name." };
+  if (!validEmail(input.guardianEmail)) return { ok: false, error: "Enter a valid email for your guardian." };
+  if (openLinks(db, me.user.id).some((l) => norm(l.guardianEmail) === norm(input.guardianEmail))) return { ok: false, error: "You’ve already asked for this guardian." };
+  if (openLinks(db, me.user.id).length >= GUARDIAN_LIMIT) return { ok: false, error: `You can have at most ${GUARDIAN_LIMIT} guardians.` };
+  const l: GuardianLink = { id: id(), institutionId: me.user.institutionId, studentId: me.user.id, studentName: me.user.name, guardianName: input.guardianName.trim(), guardianEmail: input.guardianEmail.trim(), relationship: input.relationship.trim() || "Guardian",
+    status: "requested", share: { ...SHARE_ALL }, requestedBy: "student", requestedByName: me.user.name, createdAt: new Date().toISOString() };
+  db.guardianLinks.push(l); write(db);
+  return { ok: true, value: l };
+}
+
+/** Admin approves (choosing what is shared) or declines a student's request. */
+export function decideGuardianRequest(linkId: string, approve: boolean, share: GuardianShare, note = ""): Result<GuardianLink> {
+  const db = read(); const admin = currentAdmin(db);
+  const l = db.guardianLinks.find((x) => x.id === linkId && x.institutionId === admin?.institutionId);
+  if (!admin || !l || l.status !== "requested") return { ok: false, error: "Request not found." };
+  const now = new Date().toISOString();
+  l.decidedByName = admin.name; l.decidedAt = now; l.note = note.trim() || undefined;
+  if (!approve) l.status = "declined";
+  else {
+    l.share = { ...share }; l.inviteCode = randomCode("GDN"); l.status = "invited";
+    const existing = db.users.find((u) => norm(u.email) === norm(l.guardianEmail) && u.institutionId === l.institutionId && u.roles.includes("guardian"));
+    if (existing) { l.guardianId = existing.id; l.status = "active"; l.acceptedAt = now; }
+  }
+  write(db); return { ok: true, value: l };
+}
+
+export function setGuardianShare(linkId: string, share: GuardianShare) {
+  const db = read(); const admin = currentAdmin(db);
+  const l = db.guardianLinks.find((x) => x.id === linkId && x.institutionId === admin?.institutionId);
+  if (!l) return false; l.share = { ...share }; write(db); return true;
+}
+/** suspend ↔ restore, or remove (kept on record, can't be undone). */
+export function setGuardianLinkStatus(linkId: string, action: "suspend" | "restore" | "remove") {
+  const db = read(); const admin = currentAdmin(db);
+  const l = db.guardianLinks.find((x) => x.id === linkId && x.institutionId === admin?.institutionId);
+  if (!admin || !l) return false;
+  if (action === "suspend" && l.status === "active") l.status = "suspended";
+  else if (action === "restore" && l.status === "suspended") l.status = "active";
+  else if (action === "remove") { l.status = "removed"; l.inviteCode = undefined; }
+  else return false;
+  l.decidedByName = admin.name; l.decidedAt = new Date().toISOString(); write(db); return true;
+}
+
+function claimInvite(db: Db, inst: Institution, code: string, email: string): Result<GuardianLink> {
+  const l = db.guardianLinks.find((x) => x.institutionId === inst.id && !!x.inviteCode && norm(x.inviteCode) === norm(code));
+  if (!l || l.status !== "invited") return { ok: false, error: "That invite code isn’t valid. Ask the school for a new one." };
+  if (norm(l.guardianEmail) !== norm(email)) return { ok: false, error: "Use the email address the school sent the invite to." };
+  return { ok: true, value: l };
+}
+
+/** Guardian sign-up with institution code + invite code. If they already have a guardian account, signing up again just adds the child. */
+export function signUpGuardian(input: { institutionCode: string; inviteCode: string; name: string; email: string; password: string }): Result<User> {
+  const db = read();
+  const inst = db.institutions.find((i) => norm(i.code) === norm(input.institutionCode));
+  if (!inst) return { ok: false, error: "We couldn't find an institution with that code." };
+  const inv = claimInvite(db, inst, input.inviteCode, input.email);
+  if (!inv.ok) return inv;
+  let user = db.users.find((u) => norm(u.email) === norm(input.email));
+  if (user && !(user.institutionId === inst.id && user.roles.includes("guardian"))) return { ok: false, error: "This email is already used by another A-set account. Ask the school to invite a different email." };
+  if (user && user.password !== input.password) return { ok: false, error: "You already have a guardian account — enter its password to add this child." };
+  if (!user) { user = { id: id(), institutionId: inst.id, name: input.name.trim() || inv.value.guardianName, email: input.email.trim(), password: input.password, roles: ["guardian"], createdAt: new Date().toISOString() }; db.users.push(user); }
+  const now = new Date().toISOString();
+  inv.value.guardianId = user.id; inv.value.status = "active"; inv.value.acceptedAt = now; inv.value.inviteCode = undefined;
+  db.session = { userId: user.id, role: "guardian" };
+  write(db); return { ok: true, value: user };
+}
+
+/** A signed-in guardian adds another child with a new invite code. */
+export function acceptGuardianInvite(code: string): Result<GuardianLink> {
+  const db = read(); const me = sessionUser(db);
+  if (!me || me.role !== "guardian") return { ok: false, error: "Sign in as a guardian first." };
+  const inst = db.institutions.find((i) => i.id === me.user.institutionId)!;
+  const inv = claimInvite(db, inst, code, me.user.email);
+  if (!inv.ok) return inv;
+  inv.value.guardianId = me.user.id; inv.value.status = "active"; inv.value.acceptedAt = new Date().toISOString(); inv.value.inviteCode = undefined;
+  write(db); return inv;
+}
+
+// ---------- Notice board ----------
+
+export function noticeVisibleTo(n: Notice, user: User, assignments: Assignment[], links: GuardianLink[]) {
+  if (user.roles.includes("admin") || n.createdBy === user.id) return true;
+  const isGuardian = user.roles.includes("guardian");
+  const isStudent = user.roles.length === 1 && user.roles[0] === "student";
+  const isStaff = !isGuardian && !isStudent;
+  if (isGuardian) {
+    const mine = links.filter((l) => l.guardianId === user.id && l.status === "active" && l.share.notices);
+    if (!mine.length) return false;
+    if (n.audience === "everyone" || n.audience === "guardians") return true;
+    if (n.audience !== "year") return false;
+    return mine.some((l) => same(assignments.find((a) => a.kind === "student" && a.userId === l.studentId)?.yearGroup ?? "", n.yearGroup ?? ""));
+  }
+  if (n.audience === "everyone") return true;
+  if (n.audience === "staff") return isStaff;
+  if (n.audience === "students") return isStudent;
+  if (n.audience === "guardians") return false;
+  const y = n.yearGroup ?? "";
+  if ((user.yearGroups ?? []).some((x) => same(x, y)) || user.roles.includes("exam-board")) return true;
+  return assignments.some((a) => a.userId === user.id && same(a.yearGroup, y));
+}
+
+/** Admin posts to anyone; year admins post to their own year (its students, staff and guardians). */
+export function postNotice(input: { title: string; body: string; audience: NoticeAudience; yearGroup?: string; pinned?: boolean }): Result<Notice> {
+  const db = read(); const me = sessionUser(db);
+  if (!me) return { ok: false, error: "Sign in first." };
+  const isAdmin = me.role === "admin";
+  if (!isAdmin && me.role !== "year-admin") return { ok: false, error: "Only the general admin and year admins can post notices." };
+  if (!input.title.trim() || !input.body.trim()) return { ok: false, error: "Add a title and the notice text." };
+  if (!isAdmin && (input.audience !== "year" || !(me.user.yearGroups ?? []).some((y) => same(y, input.yearGroup ?? "")))) return { ok: false, error: "Year admins post notices for their own year." };
+  if (input.audience === "year" && !input.yearGroup) return { ok: false, error: "Choose a year group." };
+  const n: Notice = { id: id(), institutionId: me.user.institutionId, title: input.title.trim(), body: input.body.trim(), audience: input.audience, yearGroup: input.audience === "year" ? input.yearGroup : undefined, pinned: isAdmin && !!input.pinned, createdBy: me.user.id, createdByName: me.user.name, createdAt: new Date().toISOString() };
+  db.notices.push(n); write(db); return { ok: true, value: n };
+}
+export function deleteNotice(noticeId: string) {
+  const db = read(); const me = sessionUser(db);
+  const n = db.notices.find((x) => x.id === noticeId);
+  if (!me || !n || n.institutionId !== me.user.institutionId || (n.createdBy !== me.user.id && me.role !== "admin")) return false;
+  db.notices = db.notices.filter((x) => x.id !== noticeId); write(db); return true;
+}
+export function togglePinNotice(noticeId: string) {
+  const db = read(); const admin = currentAdmin(db);
+  const n = db.notices.find((x) => x.id === noticeId && x.institutionId === admin?.institutionId);
+  if (!n) return false; n.pinned = !n.pinned; write(db); return true;
+}
+
+// ---------- Record requests ----------
+
+export function createRecordRequest(input: { kind: RecordRequestKind; details: string; newName?: string }): Result<RecordRequest> {
+  const db = read();
+  const me = sessionUser(db);
+  if (!me || me.role !== "student") return { ok: false, error: "Only students can request record changes here." };
+  if (input.kind === "name" && !input.newName?.trim()) return { ok: false, error: "Enter your correct name." };
+  if (input.kind !== "name" && !input.details.trim()) return { ok: false, error: "Tell your admin what needs changing." };
+  const r: RecordRequest = { id: id(), institutionId: me.user.institutionId, studentId: me.user.id, studentName: me.user.name, kind: input.kind, details: input.details.trim(), newName: input.newName?.trim() || undefined, status: "open", createdAt: new Date().toISOString() };
+  db.recordRequests.push(r);
+  write(db);
+  return { ok: true, value: r };
+}
+
+/** Approving a name correction updates the student's name. Other requests are handled by the admin, then marked approved. */
+export function decideRecordRequest(requestId: string, approve: boolean, note: string) {
+  const db = read();
+  const admin = currentAdmin(db);
+  const r = admin && db.recordRequests.find((x) => x.id === requestId && x.institutionId === admin.institutionId);
+  if (!admin || !r || r.status !== "open") return;
+  r.status = approve ? "approved" : "declined";
+  r.note = note.trim() || undefined;
+  r.decidedByName = admin.name;
+  r.decidedAt = new Date().toISOString();
+  if (approve && r.kind === "name" && r.newName) {
+    const u = db.users.find((x) => x.id === r.studentId);
+    if (u) u.name = r.newName;
+  }
+  write(db);
+}
+
+// ---------- Notifications ----------
+
+export function markNotificationsSeen() {
+  const db = read();
+  const me = sessionUser(db);
+  if (!me) return;
+  me.user.notificationsSeenAt = new Date().toISOString();
+  write(db);
+}
+
+// ---------- Bulk import ----------
+
+export type ImportRow = { name: string; email: string; role: "student" | "class-teacher" | "subject-teacher"; yearGroup?: string; className?: string };
+export type ImportResult = { name: string; email: string; role: string; yearGroup?: string; className?: string; password: string };
+
+/** General admin: create many accounts at once (from a spreadsheet). Missing years/classes can be created on the way. */
+export function bulkImport(rows: ImportRow[], createMissing: boolean): Result<ImportResult[]> {
+  const db = read();
+  const admin = currentAdmin(db);
+  const inst = admin && db.institutions.find((i) => i.id === admin.institutionId);
+  if (!admin || !inst) return { ok: false, error: "Only a general admin can import people." };
+  const results: ImportResult[] = [];
+  for (const r of rows) {
+    if (db.users.some((u) => norm(u.email) === norm(r.email))) continue;
+    if (r.yearGroup && r.className) {
+      let y = db.years.find((x) => x.institutionId === inst.id && same(x.name, r.yearGroup!));
+      if (!y && createMissing) { y = { id: id(), institutionId: inst.id, name: r.yearGroup.trim(), classes: [] }; db.years.push(y); }
+      if (y && !y.classes.some((c) => same(c, r.className!)) && createMissing) y.classes.push(r.className.trim());
+    }
+    const password = tempPassword();
+    const u: User = { id: id(), institutionId: inst.id, name: r.name.trim(), email: r.email.trim(), password, roles: [r.role], createdBy: admin.id, createdAt: new Date().toISOString() };
+    db.users.push(u);
+    const y = r.yearGroup ? db.years.find((x) => x.institutionId === inst.id && same(x.name, r.yearGroup!)) : undefined;
+    const cls = y?.classes.find((c) => same(c, r.className ?? ""));
+    if (y && cls) {
+      if (r.role === "student") db.assignments.push({ id: id(), institutionId: inst.id, kind: "student", userId: u.id, yearGroup: y.name, className: cls });
+      else if (r.role === "class-teacher" && !db.assignments.some((a) => a.kind === "class-teacher" && same(a.yearGroup, y.name) && same(a.className, cls) && a.institutionId === inst.id))
+        db.assignments.push({ id: id(), institutionId: inst.id, kind: "class-teacher", userId: u.id, yearGroup: y.name, className: cls });
+    }
+    results.push({ name: u.name, email: u.email, role: ROLE_LABEL[r.role], yearGroup: y?.name, className: cls, password });
+  }
+  write(db);
+  return { ok: true, value: results };
+}
+
+export function existingEmails() { return new Set(read().users.map((u) => norm(u.email))); }
+
 // ---------- Developer tools ----------
 
 export const DEMO_PASSWORD = "demo1234";
@@ -1255,6 +1589,7 @@ export const DEMO_ACCOUNTS: { role: Role; name: string; email: string; roles: Ro
   { role: "class-teacher", name: "Chidi Class", email: "class@demo.aset", roles: ["class-teacher", "subject-teacher"] },
   { role: "subject-teacher", name: "Sade Subject", email: "subject@demo.aset", roles: ["subject-teacher"] },
   { role: "student", name: "Tobi Student", email: "student@demo.aset", roles: ["student"] },
+  { role: "guardian", name: "Funmi Student", email: "parent@demo.aset", roles: ["guardian"] },
 ];
 export const DEMO_INSTITUTION = { code: "AS-DEMO1", teacherCode: "TCH-DEMO01", studentCode: "STU-DEMO01" };
 
@@ -1270,7 +1605,7 @@ export function loadDemoData() {
     db.assignments = db.assignments.filter((x) => x.institutionId !== old.id);
     db.attempts = db.attempts.filter((x) => x.institutionId !== old.id);
     db.attendance = db.attendance.filter((x) => x.institutionId !== old.id);
-    for (const k of ["lessons", "tasks", "submissions", "feeItems", "payments", "incidents", "dms", "resources", "notes", "groups", "groupPosts", "classLeads"] as const) (db[k] as { institutionId: string }[]) = (db[k] as { institutionId: string }[]).filter((x) => x.institutionId !== old.id);
+    for (const k of ["lessons", "tasks", "submissions", "feeItems", "payments", "incidents", "dms", "resources", "notes", "groups", "groupPosts", "classLeads", "events", "recordRequests", "guardianLinks", "notices"] as const) (db[k] as { institutionId: string }[]) = (db[k] as { institutionId: string }[]).filter((x) => x.institutionId !== old.id);
     db.institutions = db.institutions.filter((i) => i.id !== old.id);
   }
   const institution: Institution = { id: id(), name: "A-set Demo Academy", currency: "₦", plan: "licensed", licenceKey: "ASET-DEMO-DEMO-DEMO", ...DEMO_INSTITUTION, teacherCodeActive: true, studentCodeActive: true, createdAt: new Date().toISOString() };
@@ -1351,6 +1686,31 @@ export function loadDemoData() {
   gp(project, bayo, "I made the survey questions, check the note.", "message", 1);
   gp(project, bayo, "Q1: How do you get to school? Q2: How long does it take?", "note", 1);
   gp(ended, chioma, "Mitochondria = powerhouse of the cell!", "note", 4.5);
+
+  // Events and a record request.
+  const day = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+  db.events.push(
+    { id: id(), institutionId: institution.id, title: "Whole-school assembly", date: day(0), start: "08:00", end: "08:25", location: "Main hall", audience: "everyone", createdBy: "seed", createdByName: "Ada Admin", createdAt: new Date().toISOString() },
+    { id: id(), institutionId: institution.id, title: "Staff briefing", date: day(0), start: "13:00", end: "13:30", location: "Staff room", audience: "staff", createdBy: "seed", createdByName: "Ada Admin", createdAt: new Date().toISOString() },
+    { id: id(), institutionId: institution.id, title: "Year 10 parent meeting", date: day(6), start: "16:00", end: "18:00", location: "Main hall", audience: "year", yearGroup: "Year 10", createdBy: "seed", createdByName: "Yemi Year-Head", createdAt: new Date().toISOString() },
+    { id: id(), institutionId: institution.id, title: "Mid-term break", date: day(20), audience: "everyone", createdBy: "seed", createdByName: "Ada Admin", createdAt: new Date().toISOString() },
+  );
+  db.recordRequests.push({ id: id(), institutionId: institution.id, studentId: bayo.id, studentName: bayo.name, kind: "name", details: "My surname is spelt Adeyemi on my birth certificate.", newName: "Bayo Adeyemi", status: "open", createdAt: new Date().toISOString() });
+
+  // A parent account linked to Tobi (admin-created), an older-student request waiting, and notices.
+  const parent = byEmail("parent@demo.aset");
+  const nowIso = new Date().toISOString();
+  db.guardianLinks.push(
+    { id: id(), institutionId: institution.id, studentId: tobi.id, studentName: tobi.name, guardianName: parent.name, guardianEmail: parent.email, relationship: "Mother", guardianId: parent.id, status: "active", share: { ...SHARE_ALL }, requestedBy: "admin", requestedByName: "Ada Admin", decidedByName: "Ada Admin", createdAt: nowIso, decidedAt: nowIso, acceptedAt: nowIso },
+    { id: id(), institutionId: institution.id, studentId: amaka.id, studentName: amaka.name, guardianName: "Ngozi Obi", guardianEmail: "ngozi.obi@example.com", relationship: "Aunt", status: "requested", share: { ...SHARE_ALL }, requestedBy: "student", requestedByName: amaka.name, createdAt: nowIso },
+  );
+  institution.guardianRequestYears = ["Year 10"];
+  db.notices.push(
+    { id: id(), institutionId: institution.id, title: "Uniform reminder", body: "From Monday, full uniform is required every day, including ties for senior students.", audience: "everyone", pinned: true, createdBy: "seed", createdByName: "Ada Admin", createdAt: inDays(-2) },
+    { id: id(), institutionId: institution.id, title: "Year 10 trip forms", body: "Trip consent forms for the science museum visit are due back by Friday.", audience: "year", yearGroup: "Year 10", createdBy: "seed", createdByName: "Yemi Year-Head", createdAt: inDays(-1) },
+    { id: id(), institutionId: institution.id, title: "Parents’ evening sign-up", body: "Parents and guardians can book a slot with the class teacher at the front office or by message.", audience: "guardians", createdBy: "seed", createdByName: "Ada Admin", createdAt: inDays(-0.5) },
+    { id: id(), institutionId: institution.id, title: "Staff INSET day", body: "No lessons next Friday — staff training in the main hall from 9:00.", audience: "staff", createdBy: "seed", createdByName: "Ada Admin", createdAt: inDays(-0.2) },
+  );
 
   // 10A's class president moderates the students-only space.
   db.classLeads.push({ id: id(), institutionId: institution.id, yearGroup: "Year 10", className: "10A", presidentId: amaka.id, appointedBy: chidi.id, appointedAt: new Date().toISOString() });

@@ -10,6 +10,7 @@ import {
   type Assessment, type AssessmentKind, type Assignment, type Role, type User,
 } from "@/lib/demo-store";
 import { assessmentHref } from "./test-tools";
+import { useVisibleEvents } from "./extra-tools";
 import { useSelectedYear, useSession } from "./session";
 import { Empty, Modal, useContent } from "./base";
 import { ClassManagerButton, ClassSummary, StudentClassSelect } from "./people-tools";
@@ -184,15 +185,20 @@ export function Count({ of }: { of: CountKey }) {
 }
 
 /** Upcoming tests and exams as a dated list (calendar panels). */
-export function UpcomingList({ view, empty, limit = 5 }: { view: AssessmentView; empty: string; limit?: number }) {
-  const rows = useAssessments(view).filter((a) => a.date >= today()).slice(0, limit);
+export function UpcomingList({ view, empty, limit = 5, events = true }: { view: AssessmentView; empty: string; limit?: number; events?: boolean }) {
+  const evs = useVisibleEvents();
+  type Row = { id: string; date: string; title: string; sub: string; pill: string; cls: string };
+  const rows: Row[] = [
+    ...useAssessments(view).filter((a) => a.date >= today()).map((a) => ({ id: a.id, date: a.date, title: a.title, sub: `${a.subject} · ${[a.yearGroup, a.className].filter(Boolean).join(" · ")}`, pill: KIND_LABEL[a.kind], cls: a.kind as string })),
+    ...(events ? evs.filter((e) => e.date >= today()).map((e) => ({ id: e.id, date: e.date, title: e.title, sub: [e.start, e.location, e.audience === "year" ? e.yearGroup : e.audience === "staff" ? "Staff" : "Everyone"].filter(Boolean).join(" · "), pill: "Event", cls: "event" })) : []),
+  ].sort((a, b) => a.date.localeCompare(b.date)).slice(0, limit);
   if (!rows.length) return <Empty>{empty}</Empty>;
   return <ul className="date-list">{rows.map((a) => {
     const d = new Date(a.date + "T00:00:00");
     return <li key={a.id}>
       <span className="date-chip"><small>{d.toLocaleDateString(undefined, { weekday: "short" })}</small><b>{d.toLocaleDateString(undefined, { day: "numeric", month: "short" })}</b></span>
-      <span><b>{a.title}</b><small>{a.subject} · {[a.yearGroup, a.className].filter(Boolean).join(" · ")}</small></span>
-      <em className={`type-pill ${a.kind}`}>{KIND_LABEL[a.kind]}</em>
+      <span><b>{a.title}</b><small>{a.sub}</small></span>
+      <em className={`type-pill ${a.cls}`}>{a.pill}</em>
     </li>;
   })}</ul>;
 }
@@ -211,30 +217,7 @@ export function ActivityFeed({ view = "all", empty = "No activity yet." }: { vie
 
 // ---------- notifications ----------
 
-export function NotificationBell() {
-  const { role } = useSession();
-  const view: AssessmentView = role === "student" ? "student" : role === "exam-board" ? "all" : role === "year-admin" ? "year" : "all";
-  const rows = [...useAssessments(view)].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6);
-  const { dms, user: me } = useContent();
-  const unread = me ? dms.filter((m) => m.toId === me.id && !m.readAt).length : 0;
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
-    window.addEventListener("mousedown", close);
-    return () => window.removeEventListener("mousedown", close);
-  }, [open]);
-  return <div className="user-menu" ref={ref}>
-    <button type="button" className="bell-button" aria-label="Notifications" aria-expanded={open} onClick={() => setOpen(!open)}><Bell />{(rows.length > 0 || unread > 0) && <i className="bell-dot" />}</button>
-    {open && <div className="user-menu-pop notif-pop">
-      <p><b>Notifications</b></p>
-      {unread > 0 && role && <a className="notif-row unread" href={`/platform/${role}/messages`}><Send /><span><b>{unread} unread {unread === 1 ? "message" : "messages"}</b><small>Open your messages</small></span></a>}
-      {rows.length ? rows.map((a) => <div key={a.id} className="notif-row"><CalendarDays /><span><b>{a.title}</b><small>{KIND_LABEL[a.kind]} · {fmtDate(a.date)} · {STATUS_LABEL[a.status]}</small></span></div>)
-        : <p><small>You’re all caught up.</small></p>}
-    </div>}
-  </div>;
-}
+export { NotificationBell } from "./extra-tools";
 
 // ---------- spaces (group messages) ----------
 

@@ -14,7 +14,7 @@ export function SectionPage({ role, slug }: { role: Role; slug: string }) {
       {section.metrics.map((m) => <Metric key={m.label} icon={m.icon} label={m.label} value={m.value} />)}
     </div>}
     <div className="design-grid two-wide section-grid">
-      {section.blocks.map((b) => <article key={b.title} className={`student-panel role-panel ${b.wide ? "admin-wide" : ""}`}>
+      {section.blocks.map((b) => <article key={b.title} id={b.id} className={`student-panel role-panel ${b.wide ? "admin-wide" : ""}`}>
         <PanelHead icon={b.icon} title={b.title} sub={b.sub}>{b.action}</PanelHead>
         {b.body}
       </article>)}

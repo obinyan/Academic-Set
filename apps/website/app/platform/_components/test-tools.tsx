@@ -16,7 +16,7 @@ const TYPE_LABEL: Record<QuestionType, string> = { mcq: "Multiple choice", "true
 const today = () => new Date().toISOString().slice(0, 10);
 
 /** The workspace page that lists tests for each role (used for "back" links and nav highlighting). */
-export const ASSESSMENTS_SLUG: Record<Role, string> = { admin: "assessments", "year-admin": "assessments", "exam-board": "papers", "class-teacher": "assessments", "subject-teacher": "assessments", student: "assessments" };
+export const ASSESSMENTS_SLUG: Record<Role, string> = { admin: "assessments", "year-admin": "assessments", "exam-board": "papers", "class-teacher": "assessments", "subject-teacher": "assessments", student: "assessments", guardian: "results" };
 export const assessmentHref = (id: string, mode: "questions" | "take" | "marking" | "result") => `/platform/assessment?id=${id}&mode=${mode}`;
 
 // ---------- the /platform/assessment screen ----------
@@ -249,16 +249,18 @@ function AttemptMarker({ a, t }: { a: Assessment; t: Attempt }) {
 // ---------- results lists ----------
 
 /** A student's submitted tests with marks once published. */
-export function MyResults() {
+export function MyResults({ childId }: { childId?: string } = {}) {
   const { assessments, attempts, user } = useContent();
-  const rows = useMemo(() => attempts.filter((t) => t.studentId === user?.id && t.submittedAt).map((t) => ({ t, a: assessments.find((x) => x.id === t.assessmentId) })).filter((x): x is { t: Attempt; a: Assessment } => !!x.a), [attempts, assessments, user]);
-  if (!rows.length) return <Empty>No results yet. Your results appear here after you take a test.</Empty>;
+  const sid = childId ?? user?.id;
+  // Guardians only see published school tests and exams — never the student's private mocks.
+  const rows = useMemo(() => attempts.filter((t) => t.studentId === sid && t.submittedAt).map((t) => ({ t, a: assessments.find((x) => x.id === t.assessmentId) })).filter((x): x is { t: Attempt; a: Assessment } => !!x.a && (!childId || (x.a.kind !== "mock" && !!x.a.resultsPublished))), [attempts, assessments, sid, childId]);
+  if (!rows.length) return <Empty>{childId ? "No published results yet." : "No results yet. Your results appear here after you take a test."}</Empty>;
   return <div className="role-table-wrap"><table className="role-table">
     <thead><tr><th>Assessment</th><th>Type</th><th>Subject</th><th>Score</th><th>Grade</th><th></th></tr></thead>
     <tbody>{rows.map(({ a, t }) => { const s = attemptScore(a, t); return <tr key={t.id}>
       <td><b>{a.title}</b></td><td><span className={`type-pill ${a.kind}`}>{KIND[a.kind]}</span></td><td>{a.subject}</td>
       <td>{a.resultsPublished ? `${s.got}/${s.total} (${s.percent}%)` : <span className="status-pill">Awaiting results</span>}</td><td>{a.resultsPublished ? gradeFor(s.percent) : "—"}</td>
-      <td><a className="dev-secondary" href={assessmentHref(a.id, "result")}>View</a></td></tr>; })}</tbody>
+      <td>{!childId && <a className="dev-secondary" href={assessmentHref(a.id, "result")}>View</a>}</td></tr>; })}</tbody>
   </table></div>;
 }
 

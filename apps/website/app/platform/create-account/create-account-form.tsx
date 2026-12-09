@@ -1,19 +1,20 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Building2, Eye, EyeOff, GraduationCap, KeyRound, Landmark, LockKeyhole, Mail, ShieldCheck, UserRound, UsersRound } from "lucide-react";
-import { ROLE_HOME, signUpAdmin, signUpWithCode } from "@/lib/demo-store";
+import { ArrowLeft, Building2, Eye, EyeOff, GraduationCap, KeyRound, Landmark, LockKeyhole, Mail, ShieldCheck, UserRound, UsersRound, HeartHandshake } from "lucide-react";
+import { ROLE_HOME, signUpAdmin, signUpGuardian, signUpWithCode } from "@/lib/demo-store";
 
-type Kind = "admin" | "teacher" | "student";
+type Kind = "admin" | "teacher" | "student" | "guardian";
 type TeacherKind = "class-teacher" | "subject-teacher";
 
 const KINDS: { key: Kind; title: string; copy: string; icon: typeof GraduationCap }[] = [
   { key: "admin", title: "Admin", copy: "Set up and manage your institution", icon: ShieldCheck },
   { key: "teacher", title: "Teacher", copy: "Join with a teacher access code", icon: UsersRound },
   { key: "student", title: "Student", copy: "Join with a student access code", icon: GraduationCap },
+  { key: "guardian", title: "Parent/guardian", copy: "Join with the invite code from the school", icon: HeartHandshake },
 ];
 
-const isKind = (v: string | null): v is Kind => v === "admin" || v === "teacher" || v === "student";
+const isKind = (v: string | null): v is Kind => v === "admin" || v === "teacher" || v === "student" || v === "guardian";
 
 export default function CreateAccountForm() {
   const router = useRouter();
@@ -33,7 +34,9 @@ export default function CreateAccountForm() {
     const get = (k: string) => String(data.get(k) ?? "");
     if (get("password") !== get("confirm")) return setError("The two passwords don't match.");
 
-    const result = kind === "admin"
+    const result = kind === "guardian"
+      ? signUpGuardian({ institutionCode: get("institution"), inviteCode: get("accessCode"), name: get("name"), email: get("email"), password: get("password") })
+      : kind === "admin"
       ? signUpAdmin({ institutionName: get("institutionName"), name: get("name"), email: get("email"), password: get("password"), licenceKey: get("licenceKey") })
       : signUpWithCode({ kind: kind === "student" ? "student" : teacherKind!, institutionCode: get("institution"), accessCode: get("accessCode"), name: get("name"), email: get("email"), password: get("password") });
     if (!result.ok) return setError(result.error);
@@ -44,7 +47,7 @@ export default function CreateAccountForm() {
   if (!kind) {
     return <div className="access-step">
       <p className="access-question">What are you signing up as?</p>
-      <div className="access-picker">
+      <div className="access-picker four">
         {KINDS.map(({ key, title, copy, icon: Icon }) => <button type="button" key={key} className="access-card" onClick={() => { setKind(key); setError(""); }}>
           <span className="access-card-icon"><Icon /></span><b>{title}</b><small>{copy}</small>
         </button>)}
@@ -65,7 +68,7 @@ export default function CreateAccountForm() {
     </div>;
   }
 
-  const label = kind === "admin" ? "Admin" : kind === "student" ? "Student" : teacherKind === "class-teacher" ? "Class teacher" : "Subject teacher";
+  const label = kind === "admin" ? "Admin" : kind === "student" ? "Student" : kind === "guardian" ? "Parent/guardian" : teacherKind === "class-teacher" ? "Class teacher" : "Subject teacher";
   const Icon = KINDS.find((k) => k.key === kind)!.icon;
 
   return <form className="auth-form create-form" onSubmit={submit}>
@@ -75,7 +78,7 @@ export default function CreateAccountForm() {
       ? <label>Institution name<span className="auth-input"><Building2 /><input name="institutionName" placeholder="e.g. Bright Minds Lecture House" required /></span></label>
       : <div className="access-row">
           <label>Institution code<span className="auth-input"><Building2 /><input name="institution" placeholder="e.g. AS-7K2QD" required /></span></label>
-          <label>{kind === "student" ? "Student" : "Teacher"} access code<span className="auth-input"><KeyRound /><input name="accessCode" placeholder={kind === "student" ? "STU-…" : "TCH-…"} required /></span></label>
+          <label>{kind === "guardian" ? "Invite code" : kind === "student" ? "Student access code" : "Teacher access code"}<span className="auth-input"><KeyRound /><input name="accessCode" placeholder={kind === "guardian" ? "GDN-…" : kind === "student" ? "STU-…" : "TCH-…"} required /></span></label>
         </div>}
 
     <label>Full name<span className="auth-input"><UserRound /><input name="name" placeholder="Your full name" autoComplete="name" required /></span></label>
@@ -86,7 +89,8 @@ export default function CreateAccountForm() {
     </div>
     {kind === "admin" && <label>Licence key (optional)<span className="auth-input"><KeyRound /><input name="licenceKey" placeholder="Larger institutions: ASET-XXXX-XXXX-XXXX" /></span></label>}
     {kind === "admin" && <p className="access-hint">No key? You’ll start on the Standard plan and can add a key later in Settings.</p>}
-    {kind !== "admin" && <p className="access-hint">Your institution admin shares the institution code and access code.</p>}
+    {kind === "guardian" ? <p className="access-hint">Use the email address the school invited. Already have a guardian account? Sign in and add the child from Profile instead.</p>
+      : kind !== "admin" && <p className="access-hint">Your institution admin shares the institution code and access code.</p>}
     <label className="remember terms-check"><input type="checkbox" required /> I agree to the Terms of Use and Privacy Policy.</label>
     <button className="auth-submit" type="submit">{kind === "admin" ? "Create institution" : "Create account"} <span>→</span></button>
     <p className="auth-status" aria-live="polite">{error}</p>

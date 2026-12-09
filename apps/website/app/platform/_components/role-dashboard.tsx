@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
-import { GraduationCap, Search } from "lucide-react";
-import { NotificationBell } from "./tools";
+import { GraduationCap } from "lucide-react";
+import { NotificationBell, SearchBox } from "./extra-tools";
 import type { Role } from "@/lib/demo-store";
 import { Greeting, RoleGate, TeachingSwitch, UserChip } from "./session";
 
@@ -42,7 +42,7 @@ export function RoleDashboard({ role, roleKey, eyebrow = "A-SET WORKSPACE", titl
             : <div className="greeting"><span className="greeting-date">{eyebrow}</span><h1>{title ?? `${role} dashboard`}</h1><p>{subtitle}</p></div>}
           <div className="top-right">
             <div className="student-top-actions">
-              <label className="student-search"><Search /><input aria-label="Search" placeholder={searchPlaceholder} /></label>
+              <SearchBox placeholder={searchPlaceholder} pages={nav.filter((n) => n.href).map((n) => ({ label: n.label, href: n.href! }))} />
               <NotificationBell />
               <UserChip />
             </div>

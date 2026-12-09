@@ -3,7 +3,7 @@ import { Activity, ArrowRight, BarChart3, BookOpen, CalendarCheck, CalendarDays,
 import { EmptyChart, EmptyState, Metric, PanelHead, RoleDashboard } from "../_components/role-dashboard";
 import { navFor } from "../_components/workspaces";
 import { PlacementCountValue } from "../_components/people-tools";
-import { AttendanceChart, AttendanceValue } from "../_components/attendance-tools";
+import { AttendancePanel, AttendanceValue } from "../_components/attendance-tools";
 import { ActivityFeed, Count, UpcomingList } from "../_components/tools";
 import { SelectedYearText, YearSelect } from "../_components/session";
 
@@ -34,8 +34,7 @@ export default function YearAdminPage() {
 
     <div className="design-grid year-grid">
       <article className="student-panel role-panel" id="attendance">
-        <PanelHead icon={CalendarDays} title="Year attendance" sub="Weekly attendance by class"><span className="fake-select">This week <ChevronDown /></span></PanelHead>
-        <AttendanceChart scope="year" />
+        <AttendancePanel scope="year" title="Year attendance" sub="Attendance by class" />
       </article>
 
       <article className="student-panel role-panel" id="assessments">

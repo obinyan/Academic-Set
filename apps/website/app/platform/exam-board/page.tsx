@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ExamTiles } from "../_components/extra-tools";
 import { AlertTriangle, ArrowRight, BarChart3, CalendarDays, ChevronRight, ClipboardList, FileText, Flag, House, Info, Layers3, Monitor, PencilLine, Radio, UsersRound } from "lucide-react";
 import { EmptyTable, Metric, PanelHead, RoleDashboard } from "../_components/role-dashboard";
 import { navFor } from "../_components/workspaces";
@@ -52,8 +53,7 @@ export default function ExamBoardPage() {
       </article>
       <article className="student-panel role-panel" id="results">
         <PanelHead icon={BarChart3} title="Marking & results" sub="Marking windows and result release" />
-        <a href="/platform/exam-board/results" className="link-tile"><PencilLine /><span><b>— marking windows</b><small>Active or scheduled</small></span><ChevronRight /></a>
-        <a href="/platform/exam-board/results" className="link-tile"><Flag /><span><b>— result releases</b><small>Awaiting board decision</small></span><ChevronRight /></a>
+        <ExamTiles />
       </article>
     </div>
 

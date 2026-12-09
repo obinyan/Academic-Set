@@ -1,13 +1,14 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeft, Building2, Eye, EyeOff, GraduationCap, LockKeyhole, Mail, ShieldCheck, UsersRound } from "lucide-react";
+import { ArrowLeft, Building2, Eye, EyeOff, GraduationCap, LockKeyhole, Mail, ShieldCheck, UsersRound, HeartHandshake } from "lucide-react";
 import { ROLE_HOME, signIn, type Role, type SignInGroup } from "@/lib/demo-store";
 
 const GROUPS: { key: SignInGroup; title: string; copy: string; icon: typeof GraduationCap }[] = [
   { key: "student", title: "Student", copy: "Learners and course participants", icon: GraduationCap },
   { key: "teacher", title: "Teacher", copy: "Class and subject teachers", icon: UsersRound },
   { key: "staff", title: "Staff & Admin", copy: "Admin, year admin and exam board", icon: ShieldCheck },
+  { key: "guardian", title: "Parent/guardian", copy: "Follow your child’s progress", icon: HeartHandshake },
 ];
 
 const STAFF_ROLES: { role: Role; label: string }[] = [
@@ -16,7 +17,7 @@ const STAFF_ROLES: { role: Role; label: string }[] = [
   { role: "exam-board", label: "Exam board" },
 ];
 
-const isGroup = (v: string | null): v is SignInGroup => v === "student" || v === "teacher" || v === "staff";
+const isGroup = (v: string | null): v is SignInGroup => v === "student" || v === "teacher" || v === "staff" || v === "guardian";
 
 export default function SignInForm() {
   const router = useRouter();
@@ -47,7 +48,7 @@ export default function SignInForm() {
   if (!group) {
     return <div className="access-step">
       <p className="access-question">Who are you signing in as?</p>
-      <div className="access-picker">
+      <div className="access-picker four">
         {GROUPS.map(({ key, title, copy, icon: Icon }) => <button type="button" key={key} className="access-card" onClick={() => { setGroup(key); setError(""); }}>
           <span className="access-card-icon"><Icon /></span><b>{title}</b><small>{copy}</small>
         </button>)}

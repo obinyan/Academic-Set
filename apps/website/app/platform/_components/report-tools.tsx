@@ -180,6 +180,9 @@ export function IncidentsReport() {
 
 // ---------- report card ----------
 
+/** A guardian's view of their child's report card. */
+export function ChildReportCard({ childId }: { childId: string }) { return <Card studentId={childId} />; }
+
 export function ReportCard({ pick }: { pick: Scope | "self" }) {
   const { user } = useContent();
   const candidates = useScopedStudents(pick === "self" ? "institution" : pick);

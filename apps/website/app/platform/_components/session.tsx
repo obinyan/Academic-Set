@@ -23,6 +23,7 @@ const SIGN_IN_AS: Record<Role, string> = {
   "exam-board": "staff&staffRole=exam-board",
   "class-teacher": "teacher",
   "subject-teacher": "teacher",
+  guardian: "guardian",
   student: "student",
 };
 

@@ -8,7 +8,8 @@ import { MyAssignments } from "../_components/classwork-tools";
 import { StudyNotes } from "../_components/resource-tools";
 import { ClassSpace, GroupList, SpaceName, StudentsSpace } from "../_components/group-tools";
 
-import { CreateAssessmentButton, NotificationBell, UpcomingList } from "../_components/tools";
+import { CreateAssessmentButton, UpcomingList } from "../_components/tools";
+import { NotificationBell, SearchBox } from "../_components/extra-tools";
 
 export const metadata: Metadata = { title: "Student workspace | A-set", description: "Student learning dashboard." };
 
@@ -25,7 +26,7 @@ export default function StudentPage() {
       <div className="student-side-bottom"><a href="/platform/student/help"><CircleHelp /><span>Help & guidelines</span></a><div className="student-user"><span className="user-avatar"><UserRound /></span><span><b>Student account</b><small>Learning workspace</small></span></div></div>
     </aside>
     <section className="student-main">
-      <header className="student-top"><div className="greeting"><span className="greeting-date">STUDENT WORKSPACE</span><h1>Your learning overview</h1><p>Access your learning tools and school information.</p></div><div className="student-top-actions"><label className="student-search"><Search /><input aria-label="Search" placeholder="Search" /></label><NotificationBell /><UserChip /></div></header>
+      <header className="student-top"><div className="greeting"><span className="greeting-date">STUDENT WORKSPACE</span><h1>Your learning overview</h1><p>Access your learning tools and school information.</p></div><div className="student-top-actions"><SearchBox placeholder="Search tests, classwork, resources…" pages={navFor("student").filter((n) => n.href).map((n) => ({ label: n.label, href: n.href! }))} /><NotificationBell /><UserChip /></div></header>
       <div className="student-overview-grid">
         <article className="student-panel timetable-panel" id="my-timetable"><div className="panel-heading"><span className="panel-icon icon-lavender"><CalendarDays /></span><div><h2>Today’s lessons</h2><p>From your class timetable</p></div><a href="/platform/student/timetable" className="panel-action">View timetable <ArrowRight /></a></div><TodayLessons scope="student" /></article>
         <article className="next-up-panel"><div className="next-up-label"><span><Activity /></span><div><h2>Assessments</h2><p>Practice and scheduled assessments</p></div></div><div className="next-up-list"><UpcomingList view="student" limit={3} empty="No assessments coming up." /></div><div className="next-up-actions"><CreateAssessmentButton kind="mock" label="Practice mock" variant="link" /><a className="start-practice" href="/platform/student/assessments">View assessments <ArrowRight /></a></div></article>

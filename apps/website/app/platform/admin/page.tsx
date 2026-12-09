@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
-import { Activity, AlertTriangle, BarChart3, BookOpen, CalendarCheck, CalendarDays, ChevronDown, ClipboardCheck, Clock, House, Layers3, MessageSquare, Settings2, UserPlus, UserRound, UsersRound, Wallet } from "lucide-react";
+import { HeartHandshake, Activity, AlertTriangle, BarChart3, BookOpen, CalendarCheck, CalendarDays, ChevronDown, ClipboardCheck, Clock, House, Layers3, MessageSquare, Settings2, UserPlus, UserRound, UsersRound, Wallet } from "lucide-react";
 import { EmptyChart, EmptyState, PanelHead, RoleDashboard } from "../_components/role-dashboard";
 import { navFor } from "../_components/workspaces";
 import { FinanceValue } from "../_components/finance-tools";
-import { AttendanceByGroup, AttendanceChart } from "../_components/attendance-tools";
+import { AttendancePanel } from "../_components/attendance-tools";
+import { OpenRequestCount, TodaySchedule } from "../_components/extra-tools";
+import { GuardianRequestCount } from "../_components/guardian-tools";
 import { ActivityFeed, Count, UpcomingList, YearRows } from "../_components/tools";
 import { AdminManagement, AdminMetrics, InstitutionBadge } from "./admin-console";
 
@@ -14,7 +16,8 @@ const attention = [
   { icon: ClipboardCheck, title: "School tests filed by subject teachers", sub: "Graded and non-graded tests to follow up", count: <Count of="school-tests" />, href: "/platform/admin/assessments" },
   { icon: BookOpen, title: "Exam papers in exam board review", sub: "Papers the exam board is reviewing", count: <Count of="exam-queue" />, href: "/platform/admin/assessments" },
   { icon: Wallet, title: "Payments to verify", sub: "Bank transfers waiting for confirmation", count: <FinanceValue of="pending" />, href: "/platform/admin/finance" },
-  { icon: UserRound, title: "Student record requests", sub: "Requests waiting to be processed", count: "—", href: "/platform/admin/students" },
+  { icon: HeartHandshake, title: "Guardian link requests", sub: "Students asking for a parent/guardian link", count: <GuardianRequestCount />, href: "/platform/admin/guardians" },
+  { icon: UserRound, title: "Student record requests", sub: "Requests waiting to be processed", count: <OpenRequestCount />, href: "/platform/admin/students#record-requests" },
 ];
 
 export default function AdminPage() {
@@ -34,15 +37,11 @@ export default function AdminPage() {
 
     <div className="design-grid admin-top">
       <article className="student-panel role-panel" id="attendance">
-        <PanelHead icon={BarChart3} title="Attendance" sub="Institution-wide daily attendance"><span className="fake-select">This week <ChevronDown /></span></PanelHead>
-        <div className="attendance-split">
-          <AttendanceChart scope="institution" />
-          <div className="by-year" id="years"><h3>Attendance by year group</h3><AttendanceByGroup by="year" /></div>
-        </div>
+        <AttendancePanel scope="institution" byYear title="Attendance" sub="Institution-wide daily attendance" />
       </article>
       <article className="student-panel role-panel">
-        <PanelHead icon={CalendarDays} title="Today’s schedule" sub="Institution-wide events for today" />
-        <EmptyState><Clock /> Nothing scheduled today.</EmptyState>
+        <PanelHead icon={CalendarDays} title="Today’s schedule" sub="Institution-wide events for today"><a href="/platform/admin/calendar" className="panel-action">Calendar</a></PanelHead>
+        <TodaySchedule />
       </article>
     </div>
 

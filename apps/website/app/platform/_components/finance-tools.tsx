@@ -137,13 +137,24 @@ export function PaymentsTable({ pendingOnly = false }: { pendingOnly?: boolean }
 
 // ---------- student ----------
 
-export function MyFees() {
+/** Fee balance for one student (guardian overview). */
+export function useBalanceFor(studentId?: string) {
+  const { feeItems, payments, assignments } = useContent();
+  const money = useMoney();
+  if (!studentId) return "—";
+  const billed = feesForStudent(feeItems, assignments, studentId).reduce((t, f) => t + f.amount, 0);
+  const paid = payments.filter((p) => p.studentId === studentId && p.status === "verified").reduce((t, p) => t + p.amount, 0);
+  return money(Math.max(0, billed - paid));
+}
+
+export function MyFees({ childId }: { childId?: string } = {}) {
   const { feeItems, payments, assignments, user } = useContent();
   const money = useMoney();
   if (!user) return null;
-  const fees = feesForStudent(feeItems, assignments, user.id);
-  if (!fees.length) return <Empty>No fees have been set for you.</Empty>;
-  const mine = payments.filter((p) => p.studentId === user.id);
+  const sid = childId ?? user.id;
+  const fees = feesForStudent(feeItems, assignments, sid);
+  if (!fees.length) return <Empty>{childId ? "No fees have been set yet." : "No fees have been set for you."}</Empty>;
+  const mine = payments.filter((p) => p.studentId === sid);
   const billed = fees.reduce((t, f) => t + f.amount, 0), paid = mine.filter((p) => p.status === "verified").reduce((t, p) => t + p.amount, 0);
   return <>
     <div className="mini-stats four"><div><span>Total fees<b>{money(billed)}</b></span></div><div><span>Paid (confirmed)<b>{money(paid)}</b></span></div><div><span>Being checked<b>{money(mine.filter((p) => p.status === "pending").reduce((t, p) => t + p.amount, 0))}</b></span></div><div><span>Balance<b>{money(Math.max(0, billed - paid))}</b></span></div></div>
