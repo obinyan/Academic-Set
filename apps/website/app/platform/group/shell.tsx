@@ -3,7 +3,7 @@ import { RoleDashboard } from "../_components/role-dashboard";
 import { useSession } from "../_components/session";
 import { navFor, WORKSPACES } from "../_components/workspaces";
 import { GroupScreen } from "../_components/group-tools";
-import type { Role } from "@/lib/demo-store";
+import type { Role } from "@/lib/store";
 
 const SLUG: Partial<Record<Role, string>> = { student: "groups", "class-teacher": "groups", "subject-teacher": "groups", admin: "students" };
 

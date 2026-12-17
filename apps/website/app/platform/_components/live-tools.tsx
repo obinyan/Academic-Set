@@ -2,7 +2,7 @@
 // Live monitoring and incidents for exams and school tests (never mocks).
 import { useEffect, useState } from "react";
 import { CircleCheck, Radio } from "lucide-react";
-import { isForStudent, resolveIncident, type Incident, type IncidentType } from "@/lib/demo-store";
+import { isForStudent, resolveIncident, type Incident, type IncidentType } from "@/lib/store";
 import { Empty, useContent } from "./base";
 import { usePlacement } from "./people-tools";
 

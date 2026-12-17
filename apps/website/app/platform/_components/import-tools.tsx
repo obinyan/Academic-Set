@@ -2,7 +2,7 @@
 // Bulk import of students and staff from a CSV file (Excel and Google Sheets can both save as CSV).
 import { useMemo, useState } from "react";
 import { Download, FileUp, Upload } from "lucide-react";
-import { bulkImport, existingEmails, type ImportResult, type ImportRow } from "@/lib/demo-store";
+import { bulkImport, existingEmails, type ImportResult, type ImportRow } from "@/lib/store";
 import { Modal, useContent } from "./base";
 
 type Who = "students" | "staff";

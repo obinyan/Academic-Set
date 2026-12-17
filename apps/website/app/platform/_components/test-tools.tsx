@@ -6,7 +6,7 @@ import { ArrowDown, ArrowLeft, ArrowUp, Check, CircleCheck, Clock, Eye, EyeOff, 
 import {
   attemptScore, canEditAssessment, gradeFor, isForStudent, logIncident, markAnswer, newQuestionId, publishResults, ROLE_HOME, saveAnswer, saveQuestions, startAttempt, submitAttempt, totalMarks,
   type AnswerValue, type Assessment, type Attempt, type Question, type QuestionType, type Role,
-} from "@/lib/demo-store";
+} from "@/lib/store";
 import { useSession } from "./session";
 import { Empty, useContent } from "./base";
 import { usePlacement } from "./people-tools";

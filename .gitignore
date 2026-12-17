@@ -2,6 +2,7 @@
 node_modules
 .pnpm-store
 .env*
+!.env.example
 .turbo
 coverage
 dist

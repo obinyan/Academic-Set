@@ -2,7 +2,7 @@
 // Placing people: students in classes, class teachers, subject teachers.
 import { useState } from "react";
 import { Plus, Trash2, UserRound, UsersRound, X } from "lucide-react";
-import { addTeaching, institutionUsers, placeStudent, removeAssignment, setClassTeacher, type Assignment, type User } from "@/lib/demo-store";
+import { addTeaching, institutionUsers, placeStudent, removeAssignment, setClassTeacher, type Assignment, type User } from "@/lib/store";
 import { useSelectedYear, useSession } from "./session";
 import { Empty, Modal, useContent } from "./base";
 

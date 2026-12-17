@@ -2,7 +2,7 @@
 // Resources teachers share with classes, and students' private study notes.
 import { useState, type FormEvent } from "react";
 import { ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
-import { deleteNote, deleteResource, saveNote, shareResource, type Resource, type StudyNote } from "@/lib/demo-store";
+import { deleteNote, deleteResource, saveNote, shareResource, type Resource, type StudyNote } from "@/lib/store";
 import { Empty, Modal, useContent } from "./base";
 import { usePlacement } from "./people-tools";
 

@@ -239,32 +239,55 @@ const KEY = "aset-demo-db-v1";
 const EVENT = "aset-demo-db-change";
 const empty = (): Db => ({ institutions: [], users: [], session: null, assessments: [], years: [], subjects: [], messages: [], assignments: [], attempts: [], attendance: [], lessons: [], tasks: [], submissions: [], feeItems: [], payments: [], incidents: [], dms: [], resources: [], notes: [], groups: [], groupPosts: [], classLeads: [], events: [], recordRequests: [], guardianLinks: [], notices: [], licenceKeys: [] });
 
-function read(): Db {
-  if (typeof window === "undefined") return empty();
-  try {
-    const raw = window.localStorage.getItem(KEY);
-    if (!raw) return empty();
-    const db: Db = { ...empty(), ...JSON.parse(raw) };
-    // Accounts saved before multi-year access had a single `yearGroup`.
-    for (const u of db.users as (User & { yearGroup?: string })[]) {
-      if (u.yearGroup && !u.yearGroups) u.yearGroups = [u.yearGroup];
-      delete u.yearGroup;
-    }
-    for (const a of db.assessments) a.questions = a.questions ?? [];
-    return db;
-  } catch {
-    return empty();
+/**
+ * Where the data lives. In demo mode it is this browser's localStorage. In live mode the browser
+ * keeps a copy of the server's data (lib/live-client.ts) and the server runs these same functions
+ * against the database (lib/server/runner.ts), so every rule is written once and checked twice.
+ */
+export type StoreDriver = { read(): Db; write(db: Db): void; random(): number; ready(): boolean };
+
+/** Old saves may lack newer fields; fill them so every function can rely on them. */
+export function normaliseDb(raw: Partial<Db>): Db {
+  const db: Db = { ...empty(), ...raw };
+  // Accounts saved before multi-year access had a single `yearGroup`.
+  for (const u of db.users as (User & { yearGroup?: string })[]) {
+    if (u.yearGroup && !u.yearGroups) u.yearGroups = [u.yearGroup];
+    delete u.yearGroup;
   }
+  for (const a of db.assessments) a.questions = a.questions ?? [];
+  return db;
 }
 
-function write(db: Db) {
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify(db));
-  } catch {
-    /* storage unavailable: changes last for this page only */
-  }
-  window.dispatchEvent(new Event(EVENT));
-}
+const localDriver: StoreDriver = {
+  read() {
+    if (typeof window === "undefined") return empty();
+    try {
+      const raw = window.localStorage.getItem(KEY);
+      return raw ? normaliseDb(JSON.parse(raw)) : empty();
+    } catch {
+      return empty();
+    }
+  },
+  write(db) {
+    try {
+      window.localStorage.setItem(KEY, JSON.stringify(db));
+    } catch {
+      /* storage unavailable: changes last for this page only */
+    }
+    window.dispatchEvent(new Event(EVENT));
+  },
+  random: () => Math.random(),
+  ready: () => true,
+};
+
+let driver: StoreDriver = localDriver;
+export function setStoreDriver(next: StoreDriver) { driver = next; }
+export function emptyDb() { return empty(); }
+export const STORE_CHANGE_EVENT = EVENT;
+export type { Db };
+
+function read(): Db { return driver.read(); }
+function write(db: Db) { driver.write(db); }
 
 export function subscribe(callback: () => void) {
   window.addEventListener(EVENT, callback);
@@ -275,11 +298,13 @@ export function subscribe(callback: () => void) {
   };
 }
 
-const id = () => Math.random().toString(36).slice(2, 10);
+// 16 base-36 characters: unique enough across every institution in one database.
+const part = () => Math.floor(driver.random() * 36 ** 8).toString(36).padStart(8, "0");
+const id = () => part() + part();
 function randomCode(prefix: string, length = 6) {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let out = "";
-  for (let i = 0; i < length; i++) out += chars[Math.floor(Math.random() * chars.length)];
+  for (let i = 0; i < length; i++) out += chars[Math.floor(driver.random() * chars.length)];
   return `${prefix}-${out}`;
 }
 export function tempPassword() {
@@ -293,9 +318,10 @@ type Result<T> = { ok: true; value: T } | { ok: false; error: string };
 
 export function getState() {
   const db = read();
+  const ready = driver.ready();
   const user = db.session ? db.users.find((u) => u.id === db.session!.userId) ?? null : null;
   const institution = user ? db.institutions.find((i) => i.id === user.institutionId) ?? null : null;
-  return { db, user, institution, role: user ? db.session!.role : null };
+  return { db, user, institution, role: user ? db.session!.role : null, ready };
 }
 
 export function institutionUsers(institutionId: string) {

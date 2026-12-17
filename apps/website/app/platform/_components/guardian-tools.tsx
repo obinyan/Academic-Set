@@ -5,8 +5,8 @@ import { BarChart3, CalendarCheck, Check, Copy, HeartHandshake, Lock, Megaphone,
 import {
   acceptGuardianInvite, attemptScore, createGuardianLink, decideGuardianRequest, deleteNotice, gradeFor, noticeVisibleTo, postNotice, requestGuardianLink, setGuardianLinkStatus,
   setGuardianRequestYears, setGuardianShare, SHARE_ALL, SHARE_LABEL, studentCanRequestGuardian, togglePinNotice,
-  type GuardianLink, type GuardianShare, type Notice, type NoticeAudience,
-} from "@/lib/demo-store";
+  type GuardianLink, type GuardianShare, type Notice, type NoticeAudience, serverAction,
+} from "@/lib/store";
 import { useSelectedYear } from "./session";
 import { Empty, Modal, useContent } from "./base";
 import { usePlacement } from "./people-tools";
@@ -89,7 +89,7 @@ export function GuardianOverview() {
 
 export function AddChild() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  return <form className="admin-form" onSubmit={(e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const r = acceptGuardianInvite(String(new FormData(e.currentTarget).get("code"))); setMsg(r.ok ? { ok: true, text: `${r.value.studentName} added.` } : { ok: false, text: r.error }); if (r.ok) e.currentTarget.reset(); }}>
+  return <form className="admin-form" onSubmit={async (e: FormEvent<HTMLFormElement>) => { e.preventDefault(); const form = e.currentTarget; const r = await serverAction<ReturnType<typeof acceptGuardianInvite>>("acceptGuardianInvite", String(new FormData(form).get("code"))); setMsg(r.ok ? { ok: true, text: `${r.value.studentName} added.` } : { ok: false, text: r.error }); if (r.ok) form.reset(); }}>
     <label>Invite code from the school<input name="code" placeholder="GDN-…" required /></label>
     <button type="submit" className="role-primary-action">Add child</button>
     {msg && <p className={`auth-status ${msg.ok ? "ok" : ""}`}>{msg.text}</p>}

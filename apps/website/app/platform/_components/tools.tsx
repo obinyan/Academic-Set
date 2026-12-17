@@ -7,8 +7,8 @@ import {
   addClass, addSubject, addYear, approveExam, canCreate, changePassword, createAssessment, deleteAssessment, institutionUsers,
   postMessage, deleteSpaceMessage, setCurrency, setSessionEnd, defaultSessionEnd, removeClass, removeSubject, removeUser, removeYear, renameInstitution, resetPassword, ROLE_LABEL, updateProfile,
   isForStudent, totalMarks,
-  type Assessment, type AssessmentKind, type Assignment, type Role, type User,
-} from "@/lib/demo-store";
+  type Assessment, type AssessmentKind, type Assignment, type Role, type User, serverAction,
+} from "@/lib/store";
 import { assessmentHref } from "./test-tools";
 import { useVisibleEvents } from "./extra-tools";
 import { useSelectedYear, useSession } from "./session";
@@ -354,7 +354,7 @@ export function ProfileSettings() {
       <label>Role<input value={(user.roles.map((r) => ROLE_LABEL[r]).join(" + ")) + (role ? ` (now: ${ROLE_LABEL[role]})` : "")} readOnly /></label>
       <button type="submit" className="role-primary-action">Save profile</button>
     </form>
-    <form className="admin-form" onSubmit={(e) => { e.preventDefault(); const d = new FormData(e.currentTarget); const r = changePassword(String(d.get("current")), String(d.get("next"))); setMsg(r.ok ? { ok: true, text: "Password changed." } : { ok: false, text: r.error }); if (r.ok) e.currentTarget.reset(); }}>
+    <form className="admin-form" onSubmit={async (e) => { e.preventDefault(); const form = e.currentTarget; const d = new FormData(form); const r = await serverAction<ReturnType<typeof changePassword>>("changePassword", String(d.get("current")), String(d.get("next"))); setMsg(r.ok ? { ok: true, text: "Password changed." } : { ok: false, text: r.error }); if (r.ok) form.reset(); }}>
       <h3 className="list-title">Change password</h3>
       <label>Current password<input name="current" type="password" required /></label>
       <label>New password<input name="next" type="password" minLength={8} required /></label>

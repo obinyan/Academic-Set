@@ -1,7 +1,7 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import { CalendarCheck, Copy, KeyRound, Layers3, Plus, Power, RefreshCw, ShieldCheck, Trash2, UserPlus, UserRound, UsersRound, X } from "lucide-react";
-import { createStaffAccount, grantYearAccess, institutionUsers, regenerateAccessCode, removeUser, revokeYearAccess, ROLE_LABEL, setAccessCodeActive, type User } from "@/lib/demo-store";
+import { createStaffAccount, grantYearAccess, institutionUsers, regenerateAccessCode, removeUser, revokeYearAccess, ROLE_LABEL, setAccessCodeActive, type User } from "@/lib/store";
 import { useSession } from "../_components/session";
 import { EmptyState, Metric, PanelHead } from "../_components/role-dashboard";
 import { Count } from "../_components/tools";

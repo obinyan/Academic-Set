@@ -6,7 +6,7 @@ import {
   AlertTriangle, BarChart3, BellRing, BookOpen, CalendarCheck, CalendarDays, CircleHelp, ClipboardCheck, ClipboardList, FileText, FolderOpen,
   HeartHandshake, House, KeyRound, Megaphone, Layers3, MessageCircle, MessageSquare, Monitor, PencilLine, Radio, Settings2, ShieldCheck, SquareCheck, UserPlus, UserRound, UsersRound, Wallet,
 } from "lucide-react";
-import type { Role } from "@/lib/demo-store";
+import type { Role } from "@/lib/store";
 import { AssessmentTable, Count, CreateAssessmentButton, InstitutionSettings, PeopleList, ProfileSettings, SpaceChat, SubjectsTool, UpcomingList, YearRows, YearsClassesTool } from "./tools";
 import { EmptyChart, EmptyState, EmptyTable } from "./role-dashboard";
 import { MyClassRoster, MySubjects, PlacementCountValue, MyTeaching, StudentPlacementLabel, YearClasses, YearStudents, YearTeachers } from "./people-tools";

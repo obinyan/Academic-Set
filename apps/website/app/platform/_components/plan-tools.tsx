@@ -2,7 +2,7 @@
 // Plans: Standard (anyone can sign up) and Licensed (unlocked with an A-set licence key).
 import { useEffect, useState } from "react";
 import { Check, KeyRound, Lock, Plus, X } from "lucide-react";
-import { allLicenceKeys, applyLicenceKey, hasFeature, issueLicenceKey, planOf, type Feature, type LicenceKey } from "@/lib/demo-store";
+import { allLicenceKeys, applyLicenceKey, hasFeature, issueLicenceKey, planOf, type Feature, type LicenceKey , serverAction } from "@/lib/store";
 import { useSession } from "./session";
 import { Empty } from "./base";
 
@@ -27,7 +27,7 @@ export function PlanSettings() {
       <p>{plan === "licensed" ? `Licence key ${institution.licenceKey ?? "on file"}. All features are unlocked.` : "For smaller institutions. You (the general admin) handle year-group and exam duties."}</p></div>
     <table className="role-table plan-table"><thead><tr><th>Feature</th><th>Standard</th><th>Licensed</th></tr></thead>
       <tbody>{FEATURES.map((f) => <tr key={f.label}><td>{f.label}</td><td>{f.standard ? <Check className="yes" /> : <X className="no" />}</td><td><Check className="yes" /></td></tr>)}</tbody></table>
-    {plan === "standard" && <form className="inline-form" onSubmit={(e) => { e.preventDefault(); const r = applyLicenceKey(key); setMsg(r.ok ? { ok: true, text: "Licence key accepted. Your institution is now on the Licensed plan." } : { ok: false, text: r.error }); if (r.ok) setKey(""); }}>
+    {plan === "standard" && <form className="inline-form" onSubmit={async (e) => { e.preventDefault(); const r = await serverAction<ReturnType<typeof applyLicenceKey>>("applyLicenceKey", key); setMsg(r.ok ? { ok: true, text: "Licence key accepted. Your institution is now on the Licensed plan." } : { ok: false, text: r.error }); if (r.ok) setKey(""); }}>
       <input value={key} onChange={(e) => setKey(e.target.value)} placeholder="Licence key, e.g. ASET-XXXX-XXXX-XXXX" aria-label="Licence key" />
       <button type="submit" className="role-primary-action as-button" disabled={!key.trim()}><KeyRound /> Apply key</button>
     </form>}

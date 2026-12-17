@@ -2,7 +2,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeftRight, ChevronRight, LogOut, Plus, UserRound, UsersRound as UsersRoundIcon } from "lucide-react";
-import { addTeachingRole, getState, ROLE_HOME, ROLE_LABEL, signOut, subscribe, switchRole, type Role } from "@/lib/demo-store";
+import { addTeachingRole, getState, ROLE_HOME, ROLE_LABEL, signOut, subscribe, switchRole, type Role } from "@/lib/store";
 
 import { DEV_TOOLS as IS_DEV } from "@/lib/dev-flag";
 
@@ -13,7 +13,7 @@ export function useSession() {
     update();
     return subscribe(update);
   }, []);
-  return { ready: state !== null, user: state?.user ?? null, institution: state?.institution ?? null, role: state?.role ?? null };
+  return { ready: !!state?.ready, user: state?.user ?? null, institution: state?.institution ?? null, role: state?.role ?? null };
 }
 
 /** Which sign-in option each workspace belongs to, so a redirect opens the right form. */

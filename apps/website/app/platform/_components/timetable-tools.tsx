@@ -2,7 +2,7 @@
 // Timetables: the admin (or a year admin for their years) builds each class's week; everyone else sees their own view.
 import { useState, type FormEvent } from "react";
 import { Clock, MapPin, Plus, Trash2 } from "lucide-react";
-import { deleteLesson, saveLesson, type Lesson, type Weekday } from "@/lib/demo-store";
+import { deleteLesson, saveLesson, type Lesson, type Weekday } from "@/lib/store";
 import { useSelectedYear } from "./session";
 import { Empty, Modal, useContent } from "./base";
 import { usePlacement } from "./people-tools";

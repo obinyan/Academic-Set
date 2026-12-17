@@ -2,7 +2,7 @@
 // Classwork & assignments: teachers set work for their classes, students submit, teachers mark and return.
 import { Fragment, useState, type FormEvent } from "react";
 import { CircleCheck, ExternalLink, Plus, Send, Trash2 } from "lucide-react";
-import { createTask, deleteTask, returnWork, submitWork, type AssignmentTask, type Submission } from "@/lib/demo-store";
+import { createTask, deleteTask, returnWork, submitWork, type AssignmentTask, type Submission } from "@/lib/store";
 import { Empty, Modal, useContent } from "./base";
 import { usePlacement } from "./people-tools";
 

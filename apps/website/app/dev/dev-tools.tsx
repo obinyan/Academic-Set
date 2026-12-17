@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Compass, Database, LogIn, RotateCcw } from "lucide-react";
-import { DEMO_ACCOUNTS, DEMO_INSTITUTION, DEMO_PASSWORD, devSignInAs, loadDemoData, resetAll, ROLE_HOME, ROLE_LABEL, signOut } from "@/lib/demo-store";
+import { DEMO_ACCOUNTS, DEMO_INSTITUTION, DEMO_PASSWORD, devSignInAs, loadDemoData, resetAll, ROLE_HOME, ROLE_LABEL, signOut } from "@/lib/store";
 import { PLATFORM_PAGES } from "../platform/_components/dev-navigator";
 import { LicenceKeyIssuer } from "../platform/_components/plan-tools";
 import { useSession } from "../platform/_components/session";

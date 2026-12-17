@@ -2,7 +2,7 @@
 // Attendance: the class register, charts and rates. "Late" counts as attending; "absent" does not.
 import { useEffect, useState } from "react";
 import { BarChart3, CalendarDays, Check, Save } from "lucide-react";
-import { saveAttendance, type AttendanceMark, type AttendanceRecord } from "@/lib/demo-store";
+import { saveAttendance, type AttendanceMark, type AttendanceRecord } from "@/lib/store";
 import { useSelectedYear } from "./session";
 import { Empty, useContent } from "./base";
 import { usePlacement } from "./people-tools";

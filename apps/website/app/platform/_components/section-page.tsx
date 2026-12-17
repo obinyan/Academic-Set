@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import type { Role } from "@/lib/demo-store";
+import type { Role } from "@/lib/store";
 import { Info } from "lucide-react";
 import { Metric, PanelHead, RoleDashboard } from "./role-dashboard";
 import { navFor, WORKSPACES } from "./workspaces";

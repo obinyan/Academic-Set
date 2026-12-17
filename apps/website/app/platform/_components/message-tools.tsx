@@ -2,7 +2,7 @@
 // Direct (one-to-one) messages. Who can message whom is decided by canMessage() in lib/demo-store.ts.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { MessageSquarePlus, Search, Send } from "lucide-react";
-import { canMessage, institutionUsers, markConversationRead, ROLE_LABEL, sendDirectMessage, type User } from "@/lib/demo-store";
+import { canMessage, institutionUsers, markConversationRead, ROLE_LABEL, sendDirectMessage, type User } from "@/lib/store";
 import { Empty, useContent } from "./base";
 
 const time = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });

@@ -6,7 +6,7 @@ import { Archive, ArrowLeft, CircleCheck, Clock, ExternalLink, Lock, NotebookPen
 import {
   canViewGroup, createGroupProject, createStudyGroup, DURATION_LABEL, groupIsActive, institutionUsers, postToGroup, returnGroupWork, setClassPresident, studentsSpaceKey, submitGroupWork,
   type Group, type GroupDuration, type User,
-} from "@/lib/demo-store";
+} from "@/lib/store";
 import { Empty, Modal, useContent } from "./base";
 import { usePlacement } from "./people-tools";
 import { useSelectedYear } from "./session";

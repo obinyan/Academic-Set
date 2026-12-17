@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { DEV_TOOLS } from "@/lib/dev-flag";
 import DevTools from "./dev-tools";
 import { WORKSPACES } from "../platform/_components/workspaces";
-import type { Role } from "@/lib/demo-store";
+import type { Role } from "@/lib/store";
 
 export const metadata: Metadata = { title: "Developer tools | A-set", robots: { index: false } };
 

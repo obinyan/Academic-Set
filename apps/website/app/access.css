@@ -648,3 +648,6 @@ a.group-card:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(75,67,
 .child-line{margin:0 0 14px}
 .role-metrics-grid.three a.role-metric{color:inherit}
 @media(max-width:600px){.notice-filter{max-width:none}.invite-box{flex-direction:column}}
+
+/* Live mode: "not saved" message */
+.live-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:200;max-width:min(520px,calc(100vw - 32px));background:#25236b;color:#fff;padding:12px 16px;border-radius:12px;font-size:13px;box-shadow:0 12px 30px rgba(20,20,60,.3)}

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { GraduationCap } from "lucide-react";
 import { NotificationBell, SearchBox } from "./extra-tools";
-import type { Role } from "@/lib/demo-store";
+import type { Role } from "@/lib/store";
 import { Greeting, RoleGate, TeachingSwitch, UserChip } from "./session";
 
 export type NavItem = { label: string; icon: LucideIcon; href?: string; active?: boolean; tag?: string };

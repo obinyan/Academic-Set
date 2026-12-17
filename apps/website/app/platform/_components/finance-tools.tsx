@@ -4,7 +4,7 @@
 // stay "pending" until the admin verifies them.
 import { useState, type FormEvent } from "react";
 import { BadgeCheck, Plus, Trash2, Wallet } from "lucide-react";
-import { createFeeItem, deleteFeeItem, deletePayment, feesForStudent, PENDING_METHODS, recordPayment, verifyPayment, type PaymentMethod } from "@/lib/demo-store";
+import { createFeeItem, deleteFeeItem, deletePayment, feesForStudent, PENDING_METHODS, recordPayment, verifyPayment, type PaymentMethod } from "@/lib/store";
 import { Empty, Modal, useContent } from "./base";
 import { usePlacement } from "./people-tools";
 

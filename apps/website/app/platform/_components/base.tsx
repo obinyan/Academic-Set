@@ -3,7 +3,7 @@
 import { useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import { institutionContent } from "@/lib/demo-store";
+import { institutionContent } from "@/lib/store";
 import { useSession } from "./session";
 
 /** The signed-in user's institution data (tests, years, subjects, messages, placements, attempts, attendance). */

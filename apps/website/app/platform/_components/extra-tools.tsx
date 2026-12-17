@@ -5,7 +5,7 @@ import { Bell, CalendarDays, Megaphone, Check, ChevronRight, ClipboardList, File
 import {
   attemptScore, canMessage, noticeVisibleTo, createEvent, createRecordRequest, decideRecordRequest, deleteEvent, eventVisibleTo, groupIsActive, institutionUsers, isForStudent, markNotificationsSeen, ROLE_LABEL,
   type EventAudience, type RecordRequestKind, type SchoolEvent,
-} from "@/lib/demo-store";
+} from "@/lib/store";
 import { useSelectedYear, useSession } from "./session";
 import { Empty, Modal, useContent } from "./base";
 import { usePlacement } from "./people-tools";

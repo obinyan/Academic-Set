@@ -2,7 +2,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Building2, Eye, EyeOff, GraduationCap, KeyRound, Landmark, LockKeyhole, Mail, ShieldCheck, UserRound, UsersRound, HeartHandshake } from "lucide-react";
-import { ROLE_HOME, signUpAdmin, signUpGuardian, signUpWithCode } from "@/lib/demo-store";
+import { ROLE_HOME, signUpAdmin, signUpGuardian, signUpWithCode , serverAction } from "@/lib/store";
 
 type Kind = "admin" | "teacher" | "student" | "guardian";
 type TeacherKind = "class-teacher" | "subject-teacher";
@@ -27,18 +27,22 @@ export default function CreateAccountForm() {
 
   const back = () => { setError(""); if (kind === "teacher" && teacherKind) setTeacherKind(null); else setKind(null); };
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  const [busy, setBusy] = useState(false);
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!event.currentTarget.reportValidity()) return;
+    if (busy || !event.currentTarget.reportValidity()) return;
     const data = new FormData(event.currentTarget);
     const get = (k: string) => String(data.get(k) ?? "");
     if (get("password") !== get("confirm")) return setError("The two passwords don't match.");
 
+    setBusy(true);
+    type R = ReturnType<typeof signUpAdmin>;
     const result = kind === "guardian"
-      ? signUpGuardian({ institutionCode: get("institution"), inviteCode: get("accessCode"), name: get("name"), email: get("email"), password: get("password") })
+      ? await serverAction<R>("signUpGuardian", { institutionCode: get("institution"), inviteCode: get("accessCode"), name: get("name"), email: get("email"), password: get("password") })
       : kind === "admin"
-      ? signUpAdmin({ institutionName: get("institutionName"), name: get("name"), email: get("email"), password: get("password"), licenceKey: get("licenceKey") })
-      : signUpWithCode({ kind: kind === "student" ? "student" : teacherKind!, institutionCode: get("institution"), accessCode: get("accessCode"), name: get("name"), email: get("email"), password: get("password") });
+      ? await serverAction<R>("signUpAdmin", { institutionName: get("institutionName"), name: get("name"), email: get("email"), password: get("password"), licenceKey: get("licenceKey") })
+      : await serverAction<R>("signUpWithCode", { kind: kind === "student" ? "student" : teacherKind!, institutionCode: get("institution"), accessCode: get("accessCode"), name: get("name"), email: get("email"), password: get("password") });
+    setBusy(false);
     if (!result.ok) return setError(result.error);
     router.push(ROLE_HOME[result.value.roles[0]]);
   }

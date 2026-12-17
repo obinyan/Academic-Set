@@ -381,23 +381,28 @@ Mirrors `lib/demo-store.ts`. Every record belongs to an `institutionId` (multi-t
 
 ---
 
-## 9. Backend plan
+## 9. Backend
 
-To be built after all front-end stages are complete and tested.
+Setup steps for the owner: **`docs/BACKEND-SETUP.md`**. Service: **Supabase** (Postgres database + Auth), chosen 10 Dec 2026. Demo mode stays available for local testing until launch.
 
-- **Database:** PostgreSQL (e.g. Supabase or Neon) with the tables above. Row-level rule: every query is filtered by the signed-in user's `institutionId`.
-- **Auth:** email + password (hashed), institution code at sign-in, role checks on every request, password reset by email, temporary passwords for staff created by the admin (force change on first sign-in).
-- **Server-side enforcement of every rule in §2 and §4** (who can create, approve, mark, publish, see). The front end currently enforces them in `demo-store.ts`; the backend must re-check all of them.
-- **Tests:** serve questions **without answers** to students; mark on the server; time limits enforced on the server (`startedAt + duration`).
-- **Real-time:** live exam monitoring and incidents must sync across devices (websockets / realtime subscriptions); also notifications and spaces.
-- **Files:** uploads for classwork submissions and resources (object storage).
-- **Payments: none.** A-set will **not** integrate a payment gateway or hold card/bank details (privacy & security decision). It stores payment *records* only; possible later additions are printable receipts and statements.
-- **Email:** contact/demo forms, password reset, result notifications.
-- **Licensing:** an A-set owner console to issue/revoke licence keys and manage institutions' plans; enforce plan features on the server.
-- **Messaging privacy:** enforce canMessage() on the server; consider safeguarding (admin oversight of student ↔ teacher messages) before launch.
-- **Route protection:** move the access gate from the browser to Next.js middleware once real sessions exist.
+**Phases**
+1. **Foundation — built 10 Dec 2026.** Database tables, real accounts, per-institution separation, server checks every action, privacy filtering. See "How it works" below.
+2. **Secure tests and exams:** time limits enforced from the server's clock; marking only on the server (answers already hidden from students until results are published); live exam monitoring across devices.
+3. **Real-time, files and email:** spaces, messages, notifications and live monitoring update instantly (now: every 20 s and on returning to the tab); uploads for classwork and resources; password reset by email; contact/demo form email; result emails.
+4. **Launch readiness:** A-set owner console (licence keys, institutions, plans), accept Terms at first sign-in, sign-in rate limiting, security review, remove dev tools, move the access check to Next.js middleware.
 
----
+**How it works (phase 1)**
+- **One set of rules.** `lib/demo-store.ts` holds every rule. In live mode the browser runs an action instantly on its copy (`lib/live-client.ts`), then sends `{name, args, randoms}` to `POST /api/action`. The server (`lib/server/runner.ts`) locks the institution, loads its data, runs the **same function**, rejects any change outside that institution or any duplicate id, saves the differences, creates/updates sign-in accounts, and commits. If the server disagrees the page shows "Not saved: …" and reloads.
+- **Reading:** `GET /api/snapshot` returns only what the signed-in person may see (`lib/server/visibility.ts`).
+- **Server-first actions** (`serverAction`): sign in, sign up (all kinds), change password, accept guardian invite, apply licence key.
+- **Allowed actions** are listed in `lib/action-names.ts`. Demo-only (`loadDemoData`, `devSignInAs`, `resetAll`) and owner-only (`issueLicenceKey`) actions are refused.
+- **Passwords** live only in Supabase Auth; a random per-request stand-in is used while rules run, so it can't be guessed. **Sessions:** signed http-only cookie `aset_session` (30 days).
+- **Tables:** one per collection (`id`, `institution_id`, `data` jsonb, timestamps), RLS on with no policies (public keys can't read anything), unique institution code and email; `auth_links` maps A-set users to Supabase Auth users.
+- **Payments: none.** A-set never processes payments; it stores records only.
+
+**Known limits of phase 1**
+- Each action loads the institution's data. Fine for typical schools; hot paths (answer saving during exams, attendance, messages) get dedicated server code in phases 2–3.
+- An action that the browser can't run on its filtered copy shows an error even if the server would allow it. None known in normal use.
 
 ## 10. Developer tools and testing
 
@@ -430,6 +435,16 @@ To be built after all front-end stages are complete and tested.
 ## 12. Change log: decisions, bugs and fixes
 
 Newest first.
+
+### 10 Dec 2026 — Backend phase 1 (Supabase foundation)
+- **Decisions (owner):** Supabase for database, accounts and later files; demo mode kept for local testing.
+- **Added:** `supabase/migrations/0001_init.sql`, `lib/server/*` (env, db, auth, session, runner, visibility), `app/api/action`, `app/api/snapshot`, `lib/store.ts` (what the app imports now), `lib/live-client.ts`, `lib/collections.ts`, `lib/action-names.ts`, `scripts/gen-store.py`, `.env.example`, `docs/BACKEND-SETUP.md`. `lib/demo-store.ts` now runs on a swappable store, and ids are 16 characters long. `lib/dev-flag.ts` adds `LIVE`, and dev tools are always off in live mode. New packages: `postgres`, `@supabase/supabase-js`, `server-only` (run `pnpm install` and commit the lockfile).
+- **Forms now wait for the server:** sign-in, create account, change password, add child (guardian), licence key.
+- **Tested on a local Postgres:** admin, teacher and student sign-up with codes; years, classes and subjects; posting notices through the page; creating a test, adding questions, taking it, server marking and publishing; the student results page; sign out and sign in; wrong and changed passwords; plan limits. Privacy: students get no access codes, no answer keys before publishing, and no other people's emails. Security: a student can't create years or open the admin workspace; one institution can't change another's data; faked record ids are rejected; unknown or demo-only actions are refused (a gap with built-in names such as "constructor" was found and closed). Demo mode: 99 pages crawled clean, guardian flows pass. Production build passes in both modes.
+
+### 9 Dec 2026 — Policies drafted for legal review
+- **Added** `docs/legal/A-set Policies - Draft for Legal Review.docx`: Privacy Policy, Terms of Service, Accessibility Statement and Community Guidelines, rewritten to match how A-set works. It covers the school as data controller, monitoring, fee records (payments never made through A-set), guardian links, tests and exams, spaces and groups, and class presidents. It ends with notes for the lawyer. Platform name A-set; organisation Academic Set; support email academicsettechnologies@gmail.com. Privacy contact, address, website and dates are still blank.
+- **Not on the site yet:** the policies go onto the platform at launch, after legal review. Features the drafts refer to that still need building: accepting the Terms at first sign-in, a Report button, extra time in tests, and the accessibility fixes.
 
 ### 9 Dec 2026 — Parent/guardian accounts and notice board
 - **Decisions (owner):** guardian links are created by the admin. Older students (years the admin allows) may request one, and every request needs admin approval. The admin can link younger students without consent. The admin, not the student, decides what guardians see. Guardians can see attendance and can message the admin and their child’s teachers. Announcements get their own **Notice board**, not events.

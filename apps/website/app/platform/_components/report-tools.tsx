@@ -2,7 +2,7 @@
 // Reports: on-screen tables with Print and Download (CSV, opens in Excel/Sheets). Official reports only use published results.
 import { useRef, useState, type ReactNode } from "react";
 import { Download, Printer } from "lucide-react";
-import { attemptScore, feesForStudent, gradeFor, ROLE_LABEL, type Assessment, type User } from "@/lib/demo-store";
+import { attemptScore, feesForStudent, gradeFor, ROLE_LABEL, type Assessment, type User } from "@/lib/store";
 import { useSelectedYear } from "./session";
 import { Empty, useContent } from "./base";
 import { usePlacement } from "./people-tools";
