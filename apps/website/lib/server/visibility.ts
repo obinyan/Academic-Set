@@ -60,7 +60,11 @@ function forStudent(db: Db, me: User): Db {
   return {
     ...db,
     assessments,
-    attempts: db.attempts.filter((t) => t.studentId === me.id && ids.has(t.assessmentId)),
+    // Marks stay on the server until the results are published (a student's own mock shows straight away).
+    attempts: db.attempts.filter((t) => t.studentId === me.id && ids.has(t.assessmentId)).map((t) => {
+      const a = assessments.find((x) => x.id === t.assessmentId);
+      return a && (a.resultsPublished || a.createdBy === me.id) ? t : { ...t, scores: {} };
+    }),
     attendance: db.attendance.filter((r) => !!r.marks[me.id]).map((r) => ({ ...r, marks: { [me.id]: r.marks[me.id] } })),
     submissions: db.submissions.filter((s) => s.studentId === me.id),
     payments: db.payments.filter((p) => p.studentId === me.id),

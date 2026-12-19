@@ -651,3 +651,28 @@ a.group-card:hover{transform:translateY(-2px);box-shadow:0 12px 26px rgba(75,67,
 
 /* Live mode: "not saved" message */
 .live-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:200;max-width:min(520px,calc(100vw - 32px));background:#25236b;color:#fff;padding:12px 16px;border-radius:12px;font-size:13px;box-shadow:0 12px 30px rgba(20,20,60,.3)}
+
+/* ---- Continue with PlugNet ---- */
+.plugnet-btn{height:54px;border-radius:14px;border:1px solid rgba(91,84,235,.35);background:linear-gradient(110deg,#0d0f3a,#1d1b6b);color:#fff;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center;gap:11px;box-shadow:0 10px 22px rgba(29,27,107,.22);transition:transform .18s,box-shadow .18s}
+.plugnet-btn:hover{transform:translateY(-2px);box-shadow:0 14px 26px rgba(29,27,107,.28)}
+.plugnet-btn:focus-visible{outline:3px solid #a99cff;outline-offset:3px}
+.plugnet-mark{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#a99cff;color:#0b0c33;flex-shrink:0}
+.plugnet-mark svg{width:16px;height:16px}
+.access-step>.plugnet-btn{margin-bottom:4px}
+.auth-or{display:flex;align-items:center;gap:12px;color:#7a7da5;font-size:12px;font-weight:600}
+.auth-or:before,.auth-or:after{content:"";flex:1;height:1px;background:rgba(124,130,198,.35)}
+.access-step>.auth-or{margin:14px 0 6px}
+.plugnet-pending{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:14px;background:#eceaff;border:1px solid rgba(91,84,235,.25);margin-bottom:12px}
+.plugnet-pending>div{flex:1;min-width:0}
+.plugnet-pending b{display:block;font-size:13px;color:#1d205c}
+.plugnet-pending small{display:block;font-size:12px;color:#5b5f8c;overflow-wrap:anywhere}
+.auth-input.locked{background:rgba(236,234,255,.6)}
+.auth-input.locked input{color:#4c4d85}
+.access-notice{margin:0 0 12px;font-size:12px}
+@media(max-width:680px){.plugnet-btn{height:50px;font-size:14px}.plugnet-pending{flex-wrap:wrap}}
+
+/* ---- Live exam connection ---- */
+.conn{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600}
+.conn:before{content:"";width:8px;height:8px;border-radius:50%}
+.conn.ok{color:#2f7a3d}.conn.ok:before{background:#43b05c}
+.conn.lost{color:#a1442b}.conn.lost:before{background:#e0703f}

@@ -29,6 +29,7 @@ function installDriver() {
     // Ids and codes: replay the random numbers the browser used, so both sides create the same ids.
     random: () => { const c = als.getStore(); const v = c?.randoms.shift(); return typeof v === "number" && v >= 0 && v < 1 ? v : cryptoRandom(); },
     ready: () => true,
+    now: () => Date.now(),
   });
   installed = true;
 }
@@ -54,7 +55,8 @@ async function loadInstitution(tx: Tx, institutionId: string | null, extra?: { e
   const add = (rows: { c: string; data: unknown }[]) => { for (const r of rows) (db[r.c as CollectionName] as unknown[]).push(r.data); };
   if (institutionId) add(await tx.unsafe(unionFor("institution_id = $1"), [institutionId]) as never);
   if (extra?.email) add(await tx`select 'users' as c, data from users where lower(data->>'email') = lower(${extra.email}) and institution_id <> ${institutionId ?? ""}` as never);
-  if (extra?.licenceKey) add(await tx`select 'licenceKeys' as c, data from licence_keys where lower(id) = lower(${extra.licenceKey.trim()}) and institution_id <> ${institutionId ?? ""}` as never);
+  // (Keys already loaded with the institution are skipped; at sign-up nothing is loaded yet, so unused keys must be found.)
+  if (extra?.licenceKey) add(await tx`select 'licenceKeys' as c, data from licence_keys where lower(id) = lower(${extra.licenceKey.trim()}) and (${institutionId ?? null}::text is null or institution_id <> ${institutionId ?? ""})` as never);
   return core.normaliseDb(db);
 }
 
@@ -122,14 +124,29 @@ async function save(tx: Tx, before: Db, after: Db, allowed: Set<string>): Promis
   return ops;
 }
 
+/** Submit tests whose time has run out (see closeExpiredAttempts) and save that, before anything else. */
+async function closeExpired(tx: Tx, db: Db, institutionId: string | null): Promise<Db> {
+  if (!institutionId || !db.attempts.some((t) => !t.submittedAt)) return db;
+  const fixed = structuredClone(db);
+  const changed = als.run({ db: fixed, written: false, randoms: [] }, () => core.closeExpiredAttempts(fixed));
+  if (!changed) return db;
+  await save(tx, db, fixed, new Set([institutionId]));
+  return fixed;
+}
+
 // ---------- running ----------
 
-export type RunInput = { name: string; args: unknown[]; randoms?: number[]; session: { userId: string; role: string } | null };
-export type RunOutput = { result: unknown; session?: { userId: string; role: Role } | null };
+export type RunInput = {
+  name: string; args: unknown[]; randoms?: number[]; session: { userId: string; role: string } | null;
+  /** A PlugNet person finishing sign-up (from the signed aset_plugnet_pending cookie). */
+  plugnet?: { sub: string; email: string } | null;
+};
+export type RunOutput = { result: unknown; session?: { userId: string; role: Role } | null; plugnetLinked?: boolean };
+const SIGN_UPS = new Set(["signUpAdmin", "signUpWithCode", "signUpGuardian"]);
 
 const arg0 = (args: unknown[]) => (args[0] ?? {}) as Record<string, string>;
 
-export async function runAction({ name, args, randoms = [], session }: RunInput): Promise<RunOutput> {
+export async function runAction({ name, args, randoms = [], session, plugnet }: RunInput): Promise<RunOutput> {
   installDriver();
   if (!isAllowedAction(name)) throw new ActionError("Unknown action.", 404);
   if (!Array.isArray(args) || args.length > 6 || JSON.stringify(args).length > 500_000) throw new ActionError("Request too large.", 413);
@@ -153,6 +170,15 @@ export async function runAction({ name, args, randoms = [], session }: RunInput)
     extra = { email: input.email };
   } else if (name === "applyLicenceKey") extra = { licenceKey: String(args[0] ?? "") };
 
+  // Signing up with PlugNet: the email is the one PlugNet verified, and there's no A-set password to type.
+  // A long random password is set on the sign-in account instead; the person signs in with PlugNet.
+  let linkPlugnet: { sub: string; email: string } | null = null;
+  if (SIGN_UPS.has(name) && plugnet && !input.password) {
+    if (String(input.email ?? "").trim().toLowerCase() !== plugnet.email.toLowerCase()) throw new ActionError("Use the email from your PlugNet account.");
+    args = [{ ...input, email: plugnet.email, password: `Pn!${randomBytes(24).toString("base64url")}` }, ...args.slice(1)];
+    linkPlugnet = plugnet;
+  }
+
   // Passwords never live in the database: check them with the sign-in service, then let the rules run.
   let verified: { userId: string; password: string } | null = null;
   if (name === "signIn" || name === "changePassword" || name === "signUpGuardian") {
@@ -171,7 +197,7 @@ export async function runAction({ name, args, randoms = [], session }: RunInput)
   try {
     return await sql().begin(async (tx) => {
       await tx`select pg_advisory_xact_lock(hashtext(${institutionId ?? "aset:new-institution"}))`;
-      const before = await loadInstitution(tx, institutionId, extra);
+      const before = await closeExpired(tx, await loadInstitution(tx, institutionId, extra), institutionId);
       if (session && me) {
         const role = (me.roles.includes(session.role as Role) ? session.role : me.roles[0]) as Role;
         before.session = { userId: me.id, role };
@@ -209,9 +235,19 @@ export async function runAction({ name, args, randoms = [], session }: RunInput)
         }
       }
 
+      let plugnetLinked = false;
+      if (linkPlugnet && (result as { ok?: boolean })?.ok) {
+        const created = after.users.find((u) => u.email.toLowerCase() === linkPlugnet!.email.toLowerCase());
+        if (created) {
+          await tx`insert into plugnet_links (user_id, plugnet_sub, email) values (${created.id}, ${linkPlugnet.sub}, ${linkPlugnet.email.toLowerCase()})
+            on conflict (user_id) do update set plugnet_sub = excluded.plugnet_sub, email = excluded.email, last_sign_in_at = now()`;
+          plugnetLinked = true;
+        }
+      }
+
       const s0 = before.session, s1 = after.session;
       const sessionOut = JSON.stringify(s0) === JSON.stringify(s1) ? undefined : s1 ? { userId: s1.userId, role: s1.role } : null;
-      return { result, session: sessionOut };
+      return { result, session: sessionOut, plugnetLinked };
     }) as RunOutput;
   } catch (e) {
     // Undo sign-in accounts created before the save failed.
@@ -229,7 +265,12 @@ export async function loadForSession(session: { userId: string; role: string }) 
   installDriver();
   const me = await userById(session.userId);
   if (!me) return null;
-  const db = await sql().begin((tx) => loadInstitution(tx, me.institutionId));
+  const db = await sql().begin(async (tx) => {
+    const loaded = await loadInstitution(tx, me.institutionId);
+    if (!loaded.attempts.some((t) => !t.submittedAt)) return loaded;
+    await tx`select pg_advisory_xact_lock(hashtext(${me.institutionId}))`;
+    return closeExpired(tx, await loadInstitution(tx, me.institutionId), me.institutionId);
+  });
   const role = (me.roles.includes(session.role as Role) ? session.role : me.roles[0]) as Role;
   db.session = { userId: me.id, role };
   return { db, me, role };
@@ -239,4 +280,48 @@ export async function loadForSession(session: { userId: string; role: string }) 
 export function withDb<T>(db: Db, fn: () => T): T {
   installDriver();
   return als.run({ db, written: false, randoms: [] }, fn);
+}
+
+// ---------- the exam fast path ----------
+
+/** Called many times during a test: they load only the one sitting, not the whole institution. */
+export const EXAM_ACTIONS = new Set(["saveAnswer", "attemptHeartbeat", "logIncident"]);
+
+export async function runExamAction({ name, args, session }: RunInput): Promise<{ result: unknown }> {
+  installDriver();
+  if (!EXAM_ACTIONS.has(name) || !isAllowedAction(name)) throw new ActionError("Unknown action.", 404);
+  if (!session) throw new ActionError("Please sign in again.", 401);
+  if (!Array.isArray(args) || args.length > 3 || JSON.stringify(args).length > 20_000) throw new ActionError("Request too large.", 413);
+  const me = await userById(session.userId);
+  if (!me) throw new ActionError("Please sign in again.", 401);
+  const attemptId = String(args[0] ?? "");
+  return sql().begin(async (tx) => {
+    // Same lock as every other change in this institution, so nothing is overwritten; held only for a moment.
+    await tx`select pg_advisory_xact_lock(hashtext(${me.institutionId}))`;
+    const [t] = await tx`select data from attempts where id = ${attemptId} and institution_id = ${me.institutionId}`;
+    if (!t) return { result: false };
+    const attempt = t.data as core.Attempt;
+    const [a] = await tx`select data from assessments where id = ${attempt.assessmentId} and institution_id = ${me.institutionId}`;
+    if (!a) return { result: false };
+    const incidents = await tx`select data from incidents where institution_id = ${me.institutionId} and data->>'attemptId' = ${attemptId}`;
+    const before = core.emptyDb();
+    before.users = [me];
+    before.attempts = [attempt];
+    before.assessments = [a.data as core.Assessment];
+    before.incidents = incidents.map((r) => r.data as core.Incident);
+    const role = (me.roles.includes(session.role as Role) ? session.role : me.roles[0]) as Role;
+    before.session = { userId: me.id, role };
+    const ctx: Ctx = { db: structuredClone(before), written: false, randoms: [] };
+    const fn = (core as unknown as Record<string, (...a: unknown[]) => unknown>)[name];
+    const result = als.run(ctx, () => fn(...args));
+    if (ctx.written) {
+      // Only the sitting and its incidents can change here; anything else is refused.
+      const after = ctx.db;
+      if (after.users.length !== 1 || JSON.stringify(after.users[0]) !== JSON.stringify(me) || after.assessments.length !== 1 || JSON.stringify(after.assessments[0]) !== JSON.stringify(before.assessments[0]) || after.attempts.length !== 1)
+        throw new ActionError("That change could not be saved.");
+      for (const c of COLLECTION_NAMES) if (!["users", "attempts", "assessments", "incidents"].includes(c) && (after[c] as unknown[]).length) throw new ActionError("That change could not be saved.");
+      await save(tx, before, after, new Set([me.institutionId]));
+    }
+    return { result };
+  }) as Promise<{ result: unknown }>;
 }

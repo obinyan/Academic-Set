@@ -18,6 +18,7 @@ Time needed: about 20 minutes.
 1. In the project, open **SQL Editor** → **New query**.
 2. Open `apps/website/supabase/migrations/0001_init.sql` from the project folder, copy everything, paste it in, click **Run**.
 3. You should see "Success. No rows returned". Under **Table Editor** you'll now see tables such as `institutions`, `users`, `assessments`.
+4. New query again: paste `apps/website/supabase/migrations/0002_plugnet.sql` → **Run**. This adds the `plugnet_links` table for "Continue with PlugNet". (If you ran 0001 before 19 Dec, just run 0002.)
 
 ## 3. Collect the keys
 
@@ -39,7 +40,7 @@ You also need a **session secret**: any random text of at least 32 characters. T
 ## 4. Turn it on locally
 
 1. In `apps/website`, copy `.env.example` to a new file named **`.env.local`** (same folder).
-2. Fill in the seven values. Set `NEXT_PUBLIC_ASET_BACKEND=live` and `AUTH_PROVIDER=supabase`.
+2. Fill in the seven values. Set `NEXT_PUBLIC_ASET_BACKEND=live` and `AUTH_PROVIDER=supabase`. (The `PLUGNET_*` lines stay empty until step 6.)
 3. In PowerShell, from the project root:
 
 ```powershell
@@ -63,6 +64,20 @@ pnpm dev
 
 ---
 
+## 6. Turn on "Continue with PlugNet" (after the PlugNet account site exists)
+
+Skip this until the **PlugNet Accounts** Supabase project is set up. Until then A-set works with email and password only, and the PlugNet buttons stay hidden.
+
+1. In the **PlugNet Accounts** project: **Authentication → OAuth Server** → turn it on, then **Add OAuth app** (name: `A-set`, type: **confidential**; if asked for the token authentication method, keep the default `client_secret_basic`). The project must use asymmetric JWT signing keys (RS256 or ES256), which Supabase needs for sign-in tokens, and the PlugNet accounts site provides the consent page; both are part of building PlugNet Accounts.
+2. **Redirect URL:** `https://<your A-set address>/api/plugnet/callback` (and `http://localhost:3000/api/plugnet/callback` if you want to test locally).
+3. Copy the **Client ID** and **Client secret** it shows. The secret is shown once: keep it in your password manager. Never put it in chat, email, screenshots or GitHub.
+4. Add to `.env.local` and to Vercel → Environment Variables (Production):
+   - `PLUGNET_ISSUER` = the PlugNet Accounts issuer URL: `https://<accounts project>.supabase.co/auth/v1` (or the accounts site's own domain once it has one)
+   - `PLUGNET_CLIENT_ID` = the Client ID
+   - `PLUGNET_CLIENT_SECRET` = the Client secret (**server only**, never `NEXT_PUBLIC_`)
+   - `APP_URL` = A-set's address, e.g. `https://a-set.example` (optional; makes the return address exact)
+5. Redeploy. **Sign in** and **Create account** now show **Continue with PlugNet**.
+
 ## How it works (for developers)
 
 - **One set of rules.** All rules live in `lib/demo-store.ts`. The browser runs an action instantly on its copy of the data, then sends the same action (name, arguments and the random numbers used for new ids) to `POST /api/action`. The server (`lib/server/runner.ts`) locks the institution, loads its data, runs the **same function** on the real data, checks every change belongs to that institution, saves the differences and commits. If the server disagrees, the page shows "Not saved: …" and reloads the real data.
@@ -72,6 +87,9 @@ pnpm dev
 - **Storage:** one table per collection (`id`, `institution_id`, `data` JSON). Row-level security is on with no policies, so the public Supabase key can't read anything; only the server (with `DATABASE_URL`) can.
 - **Adding a function that changes data:** add it to `lib/demo-store.ts` (it must call `write(db)`), then run `python scripts/gen-store.py` to update `lib/store.ts` and the server's allowed list (`lib/action-names.ts`).
 - **Testing without Supabase:** `AUTH_PROVIDER=local` keeps hashed passwords in the `local_auth` table of any Postgres database. Use it for tests only.
+
+- **Tests and exams (phase 2):** timers follow the server's clock; answers after time + 30 s are refused; expired tests submit themselves; answers, check-ins and exam events use the quick path `POST /api/exam`. See the product guide §9.
+- **PlugNet sign-in:** `lib/server/plugnet.ts` and `app/api/plugnet/*`; see the product guide §9.
 
 ## Not in this phase yet
 

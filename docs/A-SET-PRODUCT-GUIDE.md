@@ -2,7 +2,7 @@
 
 > **Living document.** Every change to how A-set works — new features, rule changes, bugs found and fixed — is recorded here. It is the reference for how the product behaves today and the blueprint for building the backend.
 >
-> Location: `docs/A-SET-PRODUCT-GUIDE.md` · Last updated: **9 Dec 2026** (students-only class spaces, year-wide group projects)
+> Location: `docs/A-SET-PRODUCT-GUIDE.md` · Last updated: **19 Dec 2026** (Continue with PlugNet; secure tests and exams, backend phase 2)
 
 ---
 
@@ -68,6 +68,12 @@ Tech: Next.js 16 (App Router, Turbopack), React 19, TypeScript, plain CSS, `luci
 - Picking an option the account doesn't have → "This account doesn't have access to the option you selected."
 - Visiting a workspace while signed out sends you to the right sign-in option (e.g. `/platform/sign-in?as=staff&staffRole=exam-board`).
 
+**Continue with PlugNet** (live mode, once the PlugNet settings are filled in; see §9):
+- **Sign in:** after choosing who you're signing in as, **Continue with PlugNet** sends you to PlugNet and back. You land in the same workspace an email-and-password sign-in would open; the same "doesn't have access to the option you selected" rule applies. No institution code is needed.
+- **Matching:** the PlugNet account is linked to the A-set account with the same **verified** email the first time, and by PlugNet's user id after that. An A-set account already linked to a different PlugNet account isn't taken over. A PlugNet email that isn't confirmed is refused.
+- **Sign up:** **Sign up with PlugNet** on Create account (or signing in with PlugNet when no A-set account uses that email) brings you back with your name filled in and your PlugNet email locked. You then pick Admin, Teacher, Student or Parent/guardian and enter the codes as usual, with **no A-set password** to set. *Use a password instead* cancels this. Guardians must still use the email the school invited.
+- Email-and-password sign-in keeps working for everyone. Signing up with an email that already has an account just signs you in.
+
 **Access codes** (admin overview → Institution & access codes): copy, replace with a new code (old one stops working), or turn sign-ups off/on.
 
 **Staff accounts:** the admin creates year admin / exam board logins and is shown a temporary password once to share.
@@ -87,6 +93,8 @@ Tech: Next.js 16 (App Router, Turbopack), React 19, TypeScript, plain CSS, `luci
 - A school test is marked **graded** (counts towards the student's school grade) or **non-graded** (a check on strengths and what to teach next).
 - **Who can see what:** students see only tests set for their placed year/class (plus their own mocks). Year admins see school tests and exams for their selected year. The exam board and general admin see all school tests and exams. Mocks are private to their creator (and their students).
 - A test **opens on its scheduled date** and needs at least one question before students can start.
+- **Time limits (live mode, server clock):** the timer follows the server’s clock, so a device set to the wrong time gains nothing. Answers arriving up to **30 seconds** after time is up still count (slow connections); later ones are refused. A test whose time has run out is **submitted automatically** with the answers saved in time, even if the student closed the page (recorded as “Time ran out”, with an incident for exams and school tests). A student pressing submit early is never recorded as a time-up.
+- **Marking happens on the server.** Students never receive answer keys, and their own marks stay hidden until results are published (a student’s own practice mock still shows straight away).
 - Once a student has submitted, the test's **questions are locked**.
 - **Grades:** A ≥ 75%, B ≥ 60%, C ≥ 50%, D ≥ 45%, E ≥ 40%, F below 40%. *(Confirmed 9 Dec 2026. Later this could become a per-institution setting.)*
 
@@ -351,7 +359,7 @@ Mirrors `lib/demo-store.ts`. Every record belongs to an `institutionId` (multi-t
 | **Assignment** (placing people) | id, institutionId, kind (student / class-teacher / subject-teacher), userId, yearGroup, className, subject? | Unique: one student placement per student; one class teacher per class and one class per class teacher |
 | **Assessment** | id, institutionId, kind (mock / school-test / exam), title, subject, yearGroup, className?, date, durationMins, graded, status (published / filed / in-review / approved), createdBy, createdByName, creatorRole, approvedByName, questions[], resultsPublished, publishedAt, publishedByName, createdAt | Backend: questions in their own table |
 | **Question** | id, type (mcq / true-false / short), prompt, options[], answer, marks | `answer`: option index, true/false, or model answer text. **Never send answers to students before they submit** |
-| **Attempt** | id, assessmentId, studentId, studentName, startedAt, submittedAt, answers{questionId: value}, scores{questionId: marks} | Unique per student per assessment |
+| **Attempt** | id, assessmentId, studentId, studentName, startedAt, submittedAt, answers{questionId: value}, scores{questionId: marks}, lastSeenAt?, autoSubmitted? | Unique per student per assessment. `startedAt`/`submittedAt` from the server clock; `autoSubmitted` when time ran out |
 | **AttendanceRecord** | id, institutionId, date, yearGroup, className, marks{studentId: present/late/absent}, takenBy, takenByName | Unique per class per date |
 | **SpaceMessage** | id, institutionId, space, userId, userName, text, createdAt | Spaces: class-space, staff-room, year-team, exam-team, teachers, student-space |
 | **Lesson** (timetable) | id, institutionId, yearGroup, className, day (1–5), start, end, subject, teacherId?, room? | No overlap per class, no overlap per teacher |
@@ -377,6 +385,7 @@ Mirrors `lib/demo-store.ts`. Every record belongs to an `institutionId` (multi-t
 | **Notice** | id, institutionId, title, body, audience (everyone/staff/students/guardians/year), yearGroup?, pinned, createdBy, createdByName, createdAt | Admin: any audience + pin; year admin: own year |
 | Role **guardian** | | New role; signs in with group "guardian" |
 | User.**notificationsSeenAt** | ISO time | Notifications newer than this count as unread |
+| **PlugNet link** (table `plugnet_links`) | user_id, plugnet_sub, email, created_at, last_sign_in_at | Which PlugNet account signs in to which A-set account. Server only |
 | Bulk import (API) | rows of {name, email, role, yearGroup?, className?} + createMissing | Server must validate again, skip existing emails, hash temp passwords and email/return them once |
 
 ---
@@ -387,7 +396,7 @@ Setup steps for the owner: **`docs/BACKEND-SETUP.md`**. Service: **Supabase** (P
 
 **Phases**
 1. **Foundation — built 10 Dec 2026.** Database tables, real accounts, per-institution separation, server checks every action, privacy filtering. See "How it works" below.
-2. **Secure tests and exams:** time limits enforced from the server's clock; marking only on the server (answers already hidden from students until results are published); live exam monitoring across devices.
+2. **Secure tests and exams — built 19 Dec 2026.** Time limits from the server’s clock with a 30 s grace, automatic submission of expired tests, marks hidden from students until published, answers checked (right question, valid choice), a quick exam path for saving answers, and live monitoring across devices (every 5 s, with who is still connected). See “How it works (phase 2)”.
 3. **Real-time, files and email:** spaces, messages, notifications and live monitoring update instantly (now: every 20 s and on returning to the tab); uploads for classwork and resources; password reset by email; contact/demo form email; result emails.
 4. **Launch readiness:** A-set owner console (licence keys, institutions, plans), accept Terms at first sign-in, sign-in rate limiting, security review, remove dev tools, move the access check to Next.js middleware.
 
@@ -400,8 +409,21 @@ Setup steps for the owner: **`docs/BACKEND-SETUP.md`**. Service: **Supabase** (P
 - **Tables:** one per collection (`id`, `institution_id`, `data` jsonb, timestamps), RLS on with no policies (public keys can't read anything), unique institution code and email; `auth_links` maps A-set users to Supabase Auth users.
 - **Payments: none.** A-set never processes payments; it stores records only.
 
+**How it works (phase 2: secure tests and exams)**
+- **Server clock.** Every reply from the server carries its time; the browser works out the difference and timers use the server’s time (`clock()` in `lib/demo-store.ts`). Start and submit times are set by the server.
+- **Rules** (`lib/demo-store.ts`): `saveAnswer` refuses answers for unknown questions, invalid choices or wrong types, and anything after time + `ANSWER_GRACE_MS` (30 s). `submitAttempt(…, "time-up")` only counts as a time-up when the time really is up. `logIncident` accepts only focus-lost, offline and reconnected (at most 200 per sitting). `closeExpiredAttempts` submits expired tests; the server runs it before every action and when data loads (it isn’t an action anyone can call).
+- **Quick exam path** `POST /api/exam` for `saveAnswer`, `attemptHeartbeat` and `logIncident`: loads only that sitting (attempt, test, its incidents), runs the same rule, and refuses any change outside the sitting. The page doesn’t reload everything after each answer. It takes the same institution lock as other changes, held only for a moment, so nothing is overwritten.
+- **Live monitoring:** the test page checks in every 15 s (`attemptHeartbeat`, sets `lastSeenAt`). The exam board’s Live monitoring page fetches the latest every 5 s while open and shows **Connected** or **Not seen for …** (no check-in for 45 s), time left by the server clock, answers and flags.
+- **Privacy:** a student’s attempts reach their browser without marks until results are published (`lib/server/visibility.ts`).
+
+**Continue with PlugNet (sign in with the PlugNet account)**
+- PlugNet Accounts is an OpenID Connect provider. A-set’s server does the whole exchange (`lib/server/plugnet.ts`, library `openid-client`): authorization code with PKCE, `state` and `nonce`, ID token checked against PlugNet’s published keys. No PlugNet secret reaches the browser. Routes: `/api/plugnet/start`, `/api/plugnet/callback`, `/api/plugnet/pending`.
+- Two short-lived signed cookies: `aset_plugnet_flow` (10 min, the sign-in in progress) and `aset_plugnet_pending` (20 min, name/email/PlugNet id while finishing sign-up). Sign-up through PlugNet sets a long random password on the sign-in account and links the account in `plugnet_links` (migration `0002_plugnet.sql`).
+- On only when `PLUGNET_ISSUER`, `PLUGNET_CLIENT_ID` and `PLUGNET_CLIENT_SECRET` are all set, in live mode. Optional `APP_URL` fixes the return address (otherwise the site’s own address is used). Set up in `docs/BACKEND-SETUP.md` §6 once the PlugNet Accounts project exists.
+
 **Known limits of phase 1**
-- Each action loads the institution's data. Fine for typical schools; hot paths (answer saving during exams, attendance, messages) get dedicated server code in phases 2–3.
+- Each action loads the institution's data. Fine for typical schools. Answer saving, check-ins and exam events now use the quick exam path (phase 2); attendance and messages get dedicated server code in phase 3.
+- Live monitoring refreshes every 5 s (and other pages every 20 s); instant updates come in phase 3.
 - An action that the browser can't run on its filtered copy shows an error even if the server would allow it. None known in normal use.
 
 ## 10. Developer tools and testing
@@ -435,6 +457,13 @@ Setup steps for the owner: **`docs/BACKEND-SETUP.md`**. Service: **Supabase** (P
 ## 12. Change log: decisions, bugs and fixes
 
 Newest first.
+
+### 19 Dec 2026 — Continue with PlugNet, and secure tests and exams (backend phase 2)
+- **Decisions (owner, 17–18 Dec):** A-set gets PlugNet sign-in from day one; people are matched by email; sign-in stays email + password (or Google on PlugNet's side), never by the PlugNet ID. Next after the PlugNet sign-in: secure tests and exams.
+- **Added — PlugNet:** `lib/server/plugnet.ts`, `lib/server/plugnet-accounts.ts`, `app/api/plugnet/{start,callback,pending}`, `app/platform/plugnet-button.tsx`, migration `supabase/migrations/0002_plugnet.sql`, buttons on Sign in and Create account, the PlugNet sign-up banner. New package `openid-client` (run `pnpm install` and commit `pnpm-lock.yaml`). Off until the three `PLUGNET_*` settings are filled in.
+- **Added — exams:** server clock (`clock()`, `serverTime` in replies), 30 s grace, automatic submission of expired tests (`closeExpiredAttempts`), answer checks, `attemptHeartbeat`, `Attempt.lastSeenAt` / `autoSubmitted`, quick exam path `app/api/exam`, live monitoring every 5 s with Connected / Not seen, marks hidden from students until published.
+- **Bug fixed:** in live mode, an admin signing up **with a licence key** was always told the key wasn't valid (the lookup skipped unused keys at sign-up). Fixed in `lib/server/runner.ts`.
+- **Tested** (live mode on a local Postgres with a stand-in PlugNet; nothing connected to Supabase): 32 PlugNet checks (sign in by email match and by link, wrong group refused, sign-up as student with no password, returning sign-in, cancel, unconfirmed email, unknown person sent to sign-up, *Use a password instead*, forged or replayed returns refused, another email refused, empty passwords refused, password sign-in unchanged, phone layout). 33 exam checks on the server (no answer keys for students, invalid/unknown/other people's answers refused, forged time-up ignored, server marking, marks hidden until published, grace period, late answers refused, expired and abandoned tests closed at the deadline, start time from the server). Browser: timer correct with the device clock an hour wrong, answers use the quick path with no full reload, the exam board sees progress and "Not seen" within seconds. Sample mode: 86 workspace pages open with no errors and the demo test works. Production build passes in both modes; with the PlugNet settings empty the button stays hidden.
 
 ### 10 Dec 2026 — Backend phase 1 (Supabase foundation)
 - **Decisions (owner):** Supabase for database, accounts and later files; demo mode kept for local testing.

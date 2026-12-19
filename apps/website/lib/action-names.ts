@@ -34,6 +34,7 @@ export const ACTION_NAMES = new Set<string>([
   "saveQuestions",
   "startAttempt",
   "saveAnswer",
+  "attemptHeartbeat",
   "submitAttempt",
   "markAnswer",
   "publishResults",

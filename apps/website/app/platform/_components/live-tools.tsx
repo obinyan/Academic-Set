@@ -2,7 +2,8 @@
 // Live monitoring and incidents for exams and school tests (never mocks).
 import { useEffect, useState } from "react";
 import { CircleCheck, Radio } from "lucide-react";
-import { isForStudent, resolveIncident, type Incident, type IncidentType } from "@/lib/store";
+import { clock, CONNECTED_MS, isForStudent, refresh, resolveIncident, timeLeft, type Incident, type IncidentType } from "@/lib/store";
+import { LIVE } from "@/lib/dev-flag";
 import { Empty, useContent } from "./base";
 import { usePlacement } from "./people-tools";
 
@@ -15,19 +16,31 @@ function useTick(ms = 5000) {
   useEffect(() => { const i = setInterval(() => set((n) => n + 1), ms); return () => clearInterval(i); }, [ms]);
 }
 
+/** While a monitor is open in live mode, fetch the latest from the server every few seconds (all devices). */
+function useLiveRefresh(ms = 5000) {
+  useEffect(() => {
+    if (!LIVE) return;
+    const i = setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, ms);
+    return () => clearInterval(i);
+  }, [ms]);
+}
+
 function useLive() {
   const { assessments, attempts, incidents, assignments } = useContent();
   const { people } = usePlacement();
-  const now = Date.now();
+  const now = clock();
   const monitored = (a: (typeof assessments)[number]) => (a.kind === "exam" && a.status === "approved") || a.kind === "school-test";
   const exams = assessments.filter((a) => monitored(a) && (a.date === today() || attempts.some((t) => t.assessmentId === a.id && !t.submittedAt)));
   return exams.map((a) => {
     const candidates = people.filter((p) => p.roles.includes("student") && isForStudent(a, p.id, assignments));
     const rows = candidates.map((u) => {
       const t = attempts.find((x) => x.assessmentId === a.id && x.studentId === u.id);
-      const left = t && !t.submittedAt ? Math.max(0, new Date(t.startedAt).getTime() + a.durationMins * 60_000 - now) : null;
+      const left = t && !t.submittedAt ? timeLeft(a, t) : null;
       const status = !t ? "Not started" : t.submittedAt ? "Submitted" : left === 0 ? "Time up" : "In progress";
-      return { u, t, left, status, answered: t ? Object.keys(t.answers).length : 0, flags: incidents.filter((i) => i.attemptId === t?.id && i.status === "open").length };
+      const seen = t?.lastSeenAt ?? t?.startedAt;
+      const quietFor = t && !t.submittedAt && seen ? now - new Date(seen).getTime() : null;
+      const connected = quietFor !== null && quietFor <= CONNECTED_MS;
+      return { u, t, left, status, connected, quietFor, auto: !!t?.autoSubmitted, answered: t ? Object.keys(t.answers).length : 0, flags: incidents.filter((i) => i.attemptId === t?.id && i.status === "open").length };
     });
     return { a, rows, inProgress: rows.filter((r) => r.status === "In progress").length, submitted: rows.filter((r) => r.status === "Submitted").length, flags: incidents.filter((i) => i.assessmentId === a.id && i.status === "open").length };
   });
@@ -43,8 +56,11 @@ export function LiveValue({ of }: { of: "live" | "connected" | "flags" }) {
   return <>{incidents.filter((i) => i.status === "open").length}</>;
 }
 
+const ago = (ms: number) => ms < 60_000 ? `${Math.round(ms / 1000)}s` : `${Math.floor(ms / 60_000)}m`;
+
 export function LiveExams({ compact = false }: { compact?: boolean }) {
-  useTick();
+  useTick(compact ? 5000 : 1000);
+  useLiveRefresh();
   const live = useLive();
   if (!live.length) return <Empty>Nothing scheduled today. Confirmed exams and school tests appear here on their day.</Empty>;
   if (compact) {
@@ -55,12 +71,13 @@ export function LiveExams({ compact = false }: { compact?: boolean }) {
     <div className="q-card-head"><b>{x.a.title}</b><span className={`type-pill ${x.a.kind}`}>{x.a.kind === "exam" ? "Exam" : "School test"}</span><span className={`status-pill ${x.inProgress ? "in-review" : ""}`}>{x.inProgress ? "Live" : "Today"}</span><small>{x.a.subject} · {[x.a.yearGroup, x.a.className].filter(Boolean).join(" · ")} · {x.a.durationMins} min</small></div>
     <div className="mini-stats four"><div><span>Candidates<b>{x.rows.length}</b></span></div><div><span>In progress<b>{x.inProgress}</b></span></div><div><span>Submitted<b>{x.submitted}</b></span></div><div><span>Open incidents<b>{x.flags}</b></span></div></div>
     {x.rows.length ? <div className="role-table-wrap"><table className="role-table">
-      <thead><tr><th>Candidate</th><th>Status</th><th>Time left</th><th>Answered</th><th>Flags</th></tr></thead>
-      <tbody>{x.rows.map((r) => <tr key={r.u.id}><td><b>{r.u.name}</b></td><td><span className={`status-pill ${r.status === "Submitted" ? "approved" : r.status === "In progress" ? "filed" : ""}`}>{r.status}</span></td>
+      <thead><tr><th>Candidate</th><th>Status</th><th>Connection</th><th>Time left</th><th>Answered</th><th>Flags</th></tr></thead>
+      <tbody>{x.rows.map((r) => <tr key={r.u.id}><td><b>{r.u.name}</b></td><td><span className={`status-pill ${r.status === "Submitted" ? "approved" : r.status === "In progress" ? "filed" : ""}`}>{r.status}{r.auto ? " (time ran out)" : ""}</span></td>
+        <td>{r.quietFor === null ? "—" : r.connected ? <span className="conn ok">Connected</span> : <span className="conn lost">Not seen for {ago(r.quietFor)}</span>}</td>
         <td>{r.left === null ? "—" : `${Math.floor(r.left / 60000)}m ${Math.floor((r.left % 60000) / 1000)}s`}</td><td>{r.t ? `${r.answered}/${x.a.questions.length}` : "—"}</td><td>{r.flags ? <span className="status-pill in-review">{r.flags}</span> : "—"}</td></tr>)}</tbody>
     </table></div> : <Empty>No students are placed in {x.a.yearGroup} yet.</Empty>}
   </article>)}
-  <p className="form-note">Shows live progress from this browser’s data. Across devices it becomes real-time with the backend.</p>
+  <p className="form-note">{LIVE ? "Updates every few seconds from every student’s device. Time left follows the server’s clock, and tests submit themselves when time runs out, even if a student closes the page." : "Shows live progress from this browser’s data (sample mode)."}</p>
   </div>;
 }
 

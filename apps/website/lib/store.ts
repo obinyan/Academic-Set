@@ -35,6 +35,7 @@ export const removeAssignment = act("removeAssignment", core.removeAssignment);
 export const saveQuestions = act("saveQuestions", core.saveQuestions);
 export const startAttempt = act("startAttempt", core.startAttempt);
 export const saveAnswer = act("saveAnswer", core.saveAnswer);
+export const attemptHeartbeat = act("attemptHeartbeat", core.attemptHeartbeat);
 export const submitAttempt = act("submitAttempt", core.submitAttempt);
 export const markAnswer = act("markAnswer", core.markAnswer);
 export const publishResults = act("publishResults", core.publishResults);

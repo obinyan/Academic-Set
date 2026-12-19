@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowDown, ArrowLeft, ArrowUp, Check, CircleCheck, Clock, Eye, EyeOff, Plus, Save, Send, Trash2 } from "lucide-react";
 import {
-  attemptScore, canEditAssessment, gradeFor, isForStudent, logIncident, markAnswer, newQuestionId, publishResults, ROLE_HOME, saveAnswer, saveQuestions, startAttempt, submitAttempt, totalMarks,
+  attemptScore, attemptHeartbeat, canEditAssessment, gradeFor, isForStudent, logIncident, timeLeft, markAnswer, newQuestionId, publishResults, ROLE_HOME, saveAnswer, saveQuestions, startAttempt, submitAttempt, totalMarks,
   type AnswerValue, type Assessment, type Attempt, type Question, type QuestionType, type Role,
 } from "@/lib/store";
 import { useSession } from "./session";
@@ -111,17 +111,18 @@ function QuestionPreview({ a }: { a: Assessment }) {
 
 // ---------- taking a test ----------
 
-function useCountdown(t: Attempt | undefined, minutes: number) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { if (!t || t.submittedAt) return; const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, [t]);
+/** Time left, by the server's clock in live mode (a device with the wrong time can't gain minutes). */
+function useCountdown(a: Assessment, t: Attempt | undefined) {
+  const [, setTick] = useState(0);
+  useEffect(() => { if (!t || t.submittedAt) return; const i = setInterval(() => setTick((n) => n + 1), 1000); return () => clearInterval(i); }, [t]);
   if (!t) return null;
-  return Math.max(0, new Date(t.startedAt).getTime() + minutes * 60_000 - now);
+  return timeLeft(a, t);
 }
 
 export function TestPlayer({ a }: { a: Assessment }) {
   const { attempts, assignments, user } = useContent();
   const t = attempts.find((x) => x.assessmentId === a.id && x.studentId === user?.id);
-  const left = useCountdown(t, a.durationMins);
+  const left = useCountdown(a, t);
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState(false);
 
@@ -137,11 +138,13 @@ export function TestPlayer({ a }: { a: Assessment }) {
     const onVis = () => { if (document.visibilityState === "hidden") away(); };
     const off = () => logIncident(attemptId, "offline");
     const on = () => logIncident(attemptId, "reconnected");
+    // Check in every 15 seconds so the exam board can see this student is still connected.
+    const beat = window.setInterval(() => { if (navigator.onLine) attemptHeartbeat(attemptId); }, 15_000);
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("blur", away);
     window.addEventListener("offline", off);
     window.addEventListener("online", on);
-    return () => { document.removeEventListener("visibilitychange", onVis); window.removeEventListener("blur", away); window.removeEventListener("offline", off); window.removeEventListener("online", on); };
+    return () => { window.clearInterval(beat); document.removeEventListener("visibilitychange", onVis); window.removeEventListener("blur", away); window.removeEventListener("offline", off); window.removeEventListener("online", on); };
   }, [live, attemptId]);
 
   if (!user) return null;
@@ -186,7 +189,7 @@ function answerText(q: Question, v: AnswerValue | undefined) {
 }
 
 function ResultView({ a, t }: { a: Assessment; t: Attempt }) {
-  if (!a.resultsPublished) return <div className="student-panel test-done"><CircleCheck /><h3>Submitted</h3><p>Your answers were submitted on {new Date(t.submittedAt!).toLocaleString()}. You’ll see your result here once it’s published{a.kind === "exam" ? " by the exam board" : " by your teacher"}.</p></div>;
+  if (!a.resultsPublished) return <div className="student-panel test-done"><CircleCheck /><h3>Submitted</h3><p>{t.autoSubmitted ? "Time ran out, so your test was submitted automatically with the answers saved in time. " : ""}Your answers were submitted on {new Date(t.submittedAt!).toLocaleString()}. You’ll see your result here once it’s published{a.kind === "exam" ? " by the exam board" : " by your teacher"}.</p></div>;
   const s = attemptScore(a, t);
   return <div className="result-view">
     <div className="result-score student-panel"><b>{s.got}/{s.total}</b><span>{s.percent}% · Grade {gradeFor(s.percent)}</span>{s.unmarked > 0 && <small>{s.unmarked} short {s.unmarked === 1 ? "answer is" : "answers are"} still being marked.</small>}</div>

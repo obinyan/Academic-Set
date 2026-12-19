@@ -14,6 +14,11 @@ let wrote = false;
 const queue: Queued[] = [];
 let sending = false;
 let refreshAgain = false;
+/** Server clock minus this device's clock, so test timers follow the server. */
+let offset = 0;
+const learnTime = (serverTime: unknown) => { if (typeof serverTime === "number") offset = serverTime - Date.now(); };
+/** Saving answers and check-ins during a test: sent to the quick exam endpoint, with no full reload after. */
+const EXAM = new Set(["saveAnswer", "attemptHeartbeat", "logIncident"]);
 
 const emit = () => window.dispatchEvent(new Event(core.STORE_CHANGE_EVENT));
 
@@ -22,6 +27,7 @@ const liveDriver: core.StoreDriver = {
   write: (db) => { snapshot = structuredClone(db); wrote = true; emit(); },
   random: () => { const v = Math.random(); recording?.push(v); return v; },
   ready: () => loaded,
+  now: () => Date.now() + offset,
 };
 
 function toast(text: string) {
@@ -38,7 +44,8 @@ export async function refresh() {
   try {
     const res = await fetch("/api/snapshot", { cache: "no-store", credentials: "same-origin" });
     if (!res.ok) throw new Error(String(res.status));
-    const { db } = (await res.json()) as { db: Db | null };
+    const { db, serverTime } = (await res.json()) as { db: Db | null; serverTime?: number };
+    learnTime(serverTime);
     if (sending || queue.length) { refreshAgain = true; return; }
     snapshot = db ? core.normaliseDb(db) : null;
     loaded = true;
@@ -49,28 +56,34 @@ export async function refresh() {
 }
 
 async function post(item: Queued) {
-  const res = await fetch("/api/action", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(item) });
-  const body = (await res.json().catch(() => ({}))) as { result?: unknown; error?: string };
+  const url = EXAM.has(item.name) ? "/api/exam" : "/api/action";
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(EXAM.has(item.name) ? { name: item.name, args: item.args } : item) });
+  const body = (await res.json().catch(() => ({}))) as { result?: unknown; error?: string; serverTime?: number };
+  learnTime(body.serverTime);
   return { status: res.status, ...body };
 }
 
 async function drain() {
   if (sending) return;
   sending = true;
+  let reload = refreshAgain;
   while (queue.length) {
     const item = queue.shift()!;
+    if (!EXAM.has(item.name)) reload = true;
     try {
       const out = await post(item);
       const r = out.result as { ok?: boolean; error?: string } | undefined;
       if (out.error) toast(out.status === 401 ? "You’ve been signed out. Please sign in again." : `Not saved: ${out.error}`);
       else if (r && r.ok === false && r.error) toast(`Not saved: ${r.error}`);
+      // The server refused an answer (e.g. time is up): reload to show what it decided.
+      else if (EXAM.has(item.name) && out.result === false) reload = true;
     } catch {
       toast("Not saved: no connection. Check your internet and try again.");
     }
   }
   sending = false;
   refreshAgain = false;
-  await refresh();
+  if (reload) await refresh();
 }
 
 const failed = (r: unknown) => r === false || r === null || (typeof r === "object" && r !== null && "ok" in r && (r as { ok: boolean }).ok === false);

@@ -91,6 +91,10 @@ export type Attempt = {
   answers: Record<string, AnswerValue>;
   /** marks per question: set automatically for mcq/true-false, by a marker for short answers */
   scores: Record<string, number>;
+  /** Last sign of life from the student's device during the test (answers and a regular check-in). */
+  lastSeenAt?: string;
+  /** Submitted by the clock rather than the student. */
+  autoSubmitted?: boolean;
 };
 export type AssignmentKind = "student" | "class-teacher" | "subject-teacher";
 /** Placing people: a student in a class, a class teacher of a class, or a subject teacher for a subject in a class. */
@@ -244,7 +248,11 @@ const empty = (): Db => ({ institutions: [], users: [], session: null, assessmen
  * keeps a copy of the server's data (lib/live-client.ts) and the server runs these same functions
  * against the database (lib/server/runner.ts), so every rule is written once and checked twice.
  */
-export type StoreDriver = { read(): Db; write(db: Db): void; random(): number; ready(): boolean };
+export type StoreDriver = {
+  read(): Db; write(db: Db): void; random(): number; ready(): boolean;
+  /** The time to use for test timers. Live mode uses the server's clock, so a wrong device clock can't add time. */
+  now?(): number;
+};
 
 /** Old saves may lack newer fields; fill them so every function can rely on them. */
 export function normaliseDb(raw: Partial<Db>): Db {
@@ -282,6 +290,8 @@ const localDriver: StoreDriver = {
 
 let driver: StoreDriver = localDriver;
 export function setStoreDriver(next: StoreDriver) { driver = next; }
+/** Current time in milliseconds, from the server's clock in live mode. */
+export function clock() { return driver.now ? driver.now() : Date.now(); }
 export function emptyDb() { return empty(); }
 export const STORE_CHANGE_EVENT = EVENT;
 export type { Db };
@@ -760,6 +770,54 @@ export function saveQuestions(assessmentId: string, questions: Question[]): Resu
 
 export function newQuestionId() { return id(); }
 
+/** Answers that arrive up to this long after time is up still count (slow connections). */
+export const ANSWER_GRACE_MS = 30_000;
+/** A student counts as connected if their device checked in within this time. */
+export const CONNECTED_MS = 45_000;
+export function attemptDeadline(a: Assessment, t: Attempt) { return new Date(t.startedAt).getTime() + a.durationMins * 60_000; }
+export function timeLeft(a: Assessment, t: Attempt) { return Math.max(0, attemptDeadline(a, t) - clock()); }
+const pastGrace = (a: Assessment, t: Attempt) => clock() > attemptDeadline(a, t) + ANSWER_GRACE_MS;
+
+/** Mark the objective questions (multiple choice, true/false). Short answers wait for a marker. */
+function autoMark(a: Assessment, t: Attempt) {
+  for (const q of a.questions) {
+    if (q.type === "short") continue;
+    t.scores[q.id] = t.answers[q.id] !== undefined && t.answers[q.id] === q.answer ? q.marks : 0;
+  }
+}
+
+function finishAttempt(db: Db, a: Assessment, t: Attempt, byClock: boolean) {
+  const at = byClock ? new Date(Math.min(clock(), attemptDeadline(a, t))).toISOString() : new Date(clock()).toISOString();
+  t.submittedAt = at;
+  if (byClock) {
+    t.autoSubmitted = true;
+    if (a.kind !== "mock") db.incidents.push({ id: id(), institutionId: a.institutionId, assessmentId: a.id, attemptId: t.id, studentId: t.studentId, studentName: t.studentName, type: "time-up", at, status: "open" });
+  }
+  autoMark(a, t);
+}
+
+/**
+ * Submit every test whose time (plus the grace period) has run out, even if the student closed the page.
+ * Changes the data it's given and says whether anything changed. The server runs this before each action
+ * and when data is loaded; it isn't an action anyone can call.
+ */
+export function closeExpiredAttempts(db: Db) {
+  let changed = false;
+  for (const t of db.attempts) {
+    if (t.submittedAt) continue;
+    const a = db.assessments.find((x) => x.id === t.assessmentId);
+    if (a && pastGrace(a, t)) { finishAttempt(db, a, t, true); changed = true; }
+  }
+  return changed;
+}
+
+/** Is this a valid answer for this question? (checked by the server too) */
+function validAnswer(q: Question, value: AnswerValue) {
+  if (q.type === "mcq") return typeof value === "number" && Number.isInteger(value) && value >= 0 && value < (q.options?.length ?? 0);
+  if (q.type === "true-false") return typeof value === "boolean";
+  return typeof value === "string" && value.length <= 5000;
+}
+
 export function startAttempt(assessmentId: string): Result<Attempt> {
   const db = read();
   const me = sessionUser(db);
@@ -770,7 +828,8 @@ export function startAttempt(assessmentId: string): Result<Attempt> {
   if (a.date > new Date().toISOString().slice(0, 10)) return { ok: false, error: "This test opens on its scheduled date." };
   const existing = db.attempts.find((t) => t.assessmentId === a.id && t.studentId === me.user.id);
   if (existing) return { ok: true, value: existing };
-  const t: Attempt = { id: id(), institutionId: a.institutionId, assessmentId: a.id, studentId: me.user.id, studentName: me.user.name, startedAt: new Date().toISOString(), answers: {}, scores: {} };
+  const started = new Date(clock()).toISOString();
+  const t: Attempt = { id: id(), institutionId: a.institutionId, assessmentId: a.id, studentId: me.user.id, studentName: me.user.name, startedAt: started, lastSeenAt: started, answers: {}, scores: {} };
   db.attempts.push(t);
   write(db);
   return { ok: true, value: t };
@@ -780,9 +839,29 @@ export function saveAnswer(attemptId: string, questionId: string, value: AnswerV
   const db = read();
   const me = sessionUser(db);
   const t = db.attempts.find((x) => x.id === attemptId);
-  if (!me || !t || t.studentId !== me.user.id || t.submittedAt) return;
+  const a = t && db.assessments.find((x) => x.id === t.assessmentId);
+  if (!me || !t || !a || t.studentId !== me.user.id || t.submittedAt) return false;
+  // Time is up: the answer doesn't count, and the test is submitted with what was saved in time.
+  if (pastGrace(a, t)) { finishAttempt(db, a, t, true); write(db); return false; }
+  const q = a.questions.find((x) => x.id === questionId);
+  if (!q || !validAnswer(q, value)) return false;
   t.answers[questionId] = value;
+  t.lastSeenAt = new Date(clock()).toISOString();
   write(db);
+  return true;
+}
+
+/** The test page checks in regularly so the exam board can see who is still connected. */
+export function attemptHeartbeat(attemptId: string) {
+  const db = read();
+  const me = sessionUser(db);
+  const t = db.attempts.find((x) => x.id === attemptId);
+  const a = t && db.assessments.find((x) => x.id === t.assessmentId);
+  if (!me || !t || !a || t.studentId !== me.user.id || t.submittedAt) return false;
+  if (pastGrace(a, t)) { finishAttempt(db, a, t, true); write(db); return false; }
+  t.lastSeenAt = new Date(clock()).toISOString();
+  write(db);
+  return true;
 }
 
 export function submitAttempt(attemptId: string, reason?: "time-up") {
@@ -791,13 +870,9 @@ export function submitAttempt(attemptId: string, reason?: "time-up") {
   const t = db.attempts.find((x) => x.id === attemptId);
   const a = t && db.assessments.find((x) => x.id === t.assessmentId);
   if (!me || !t || !a || t.studentId !== me.user.id || t.submittedAt) return;
-  t.submittedAt = new Date().toISOString();
-  if (reason === "time-up" && a.kind !== "mock") db.incidents.push({ id: id(), institutionId: a.institutionId, assessmentId: a.id, attemptId: t.id, studentId: t.studentId, studentName: t.studentName, type: "time-up", at: t.submittedAt, status: "open" });
-  // Objective questions are marked automatically.
-  for (const q of a.questions) {
-    if (q.type === "short") continue;
-    t.scores[q.id] = t.answers[q.id] !== undefined && t.answers[q.id] === q.answer ? q.marks : 0;
-  }
+  // "Time up" counts only when the time really is up (by the server's clock in live mode); a late submit is a time-up too.
+  const byClock = reason === "time-up" ? clock() >= attemptDeadline(a, t) - 2_000 : pastGrace(a, t);
+  finishAttempt(db, a, t, byClock);
   write(db);
 }
 
@@ -1013,8 +1088,14 @@ export function logIncident(attemptId: string, type: IncidentType) {
   const me = sessionUser(db);
   const t = db.attempts.find((x) => x.id === attemptId);
   const a = t && db.assessments.find((x) => x.id === t.assessmentId);
-  if (!me || !t || !a || a.kind === "mock" || t.studentId !== me.user.id) return;
-  db.incidents.push({ id: id(), institutionId: a.institutionId, assessmentId: a.id, attemptId, studentId: t.studentId, studentName: t.studentName, type, at: new Date().toISOString(), status: type === "reconnected" ? "resolved" : "open" });
+  if (!me || !t || !a || a.kind === "mock" || t.studentId !== me.user.id || t.submittedAt) return;
+  // Only these events can be logged by a student's device ("time-up" is recorded by the clock).
+  if (type !== "focus-lost" && type !== "offline" && type !== "reconnected") return;
+  // At most 200 per test sitting, so a stuck page can't flood the records.
+  if (db.incidents.filter((i) => i.attemptId === attemptId).length >= 200) return;
+  const at = new Date(clock()).toISOString();
+  db.incidents.push({ id: id(), institutionId: a.institutionId, assessmentId: a.id, attemptId, studentId: t.studentId, studentName: t.studentName, type, at, status: type === "reconnected" ? "resolved" : "open" });
+  t.lastSeenAt = at;
   write(db);
 }
 

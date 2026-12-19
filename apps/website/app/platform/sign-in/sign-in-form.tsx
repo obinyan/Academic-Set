@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Building2, Eye, EyeOff, GraduationCap, LockKeyhole, Mail, ShieldCheck, UsersRound, HeartHandshake } from "lucide-react";
 import { ROLE_HOME, signIn, type Role, type SignInGroup , serverAction } from "@/lib/store";
+import { OrDivider, PLUGNET_MESSAGES, PlugnetButton } from "../plugnet-button";
 
 const GROUPS: { key: SignInGroup; title: string; copy: string; icon: typeof GraduationCap }[] = [
   { key: "student", title: "Student", copy: "Learners and course participants", icon: GraduationCap },
@@ -19,7 +20,7 @@ const STAFF_ROLES: { role: Role; label: string }[] = [
 
 const isGroup = (v: string | null): v is SignInGroup => v === "student" || v === "teacher" || v === "staff" || v === "guardian";
 
-export default function SignInForm() {
+export default function SignInForm({ plugnet = false }: { plugnet?: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
   const initialGroup = params.get("as");
@@ -28,7 +29,7 @@ export default function SignInForm() {
   const [group, setGroup] = useState<SignInGroup | null>(isGroup(initialGroup) ? initialGroup : null);
   const [staffRole, setStaffRole] = useState<Role>(initialStaff);
   const [show, setShow] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(PLUGNET_MESSAGES[params.get("plugnet") ?? ""] ?? "");
 
   const [busy, setBusy] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -50,6 +51,7 @@ export default function SignInForm() {
 
   if (!group) {
     return <div className="access-step">
+      {error && <p className="auth-status access-notice" role="alert">{error}</p>}
       <p className="access-question">Who are you signing in as?</p>
       <div className="access-picker four">
         {GROUPS.map(({ key, title, copy, icon: Icon }) => <button type="button" key={key} className="access-card" onClick={() => { setGroup(key); setError(""); }}>
@@ -69,6 +71,11 @@ export default function SignInForm() {
     {group === "staff" && <div className="access-segment" role="radiogroup" aria-label="Staff role">
       {STAFF_ROLES.map((s) => <button type="button" role="radio" aria-checked={staffRole === s.role} key={s.role} className={staffRole === s.role ? "active" : ""} onClick={() => setStaffRole(s.role)}>{s.label}</button>)}
     </div>}
+
+    {plugnet && <>
+      <PlugnetButton href={`/api/plugnet/start?intent=signin&as=${group}${group === "staff" ? `&staffRole=${staffRole}` : ""}`} />
+      <OrDivider text="or use your A-set password" />
+    </>}
 
     <label>Institution code<span className="auth-input"><Building2 /><input name="institution" placeholder="e.g. AS-7K2QD" autoComplete="organization" required /></span></label>
     <label>Email<span className="auth-input"><Mail /><input name="email" type="email" placeholder="Enter your email" autoComplete="username" required /></span></label>
